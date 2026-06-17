@@ -177,6 +177,18 @@ def add_noise(image: np.ndarray) -> np.ndarray:
     if random.random() < 0.25:
         image = random_scale_jitter(image, scale_range=(0.88, 1.12))
 
+    # --- Simulated low-resolution downsampling & upsampling (30% probability) ---
+    if random.random() < 0.30:
+        h, w = image.shape
+        # Downscale by a random factor between 1.5x and 3.0x
+        scale = random.uniform(1.5, 3.0)
+        new_h = max(8, int(h / scale))
+        new_w = max(32, int(w / scale))
+        # Downscale
+        downscaled = cv2.resize(image, (new_w, new_h), interpolation=random.choice([cv2.INTER_AREA, cv2.INTER_NEAREST]))
+        # Upscale back to original size
+        image = cv2.resize(downscaled, (w, h), interpolation=random.choice([cv2.INTER_LINEAR, cv2.INTER_CUBIC]))
+
     # --- Perspective transform (15% probability) ---
     if random.random() < 0.15:
         image = perspective_transform(image, max_warp=0.02)
