@@ -225,6 +225,9 @@ def main() -> None:
     keras_path = save_dir / "aksara_crnn.keras"
     base_model.save(str(keras_path))
     print(f"Base Keras model saved to {keras_path}")
+    # Export Inference model to TFLite
+    print("\nConverting inference model to TFLite ...")
+    tflite_path = save_dir / "aksara_crnn.tflite"
     
     try:
         # Try converting directly first (works if CPU-only or no GPU-specific ops initialized)
