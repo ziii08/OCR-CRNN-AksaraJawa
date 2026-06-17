@@ -118,35 +118,36 @@ def preprocess_image(image_path: str) -> np.ndarray:
                     normalized[y, x] = int(np.clip((int(v) - otsu) * 255 // (255 - otsu + 1), 0, 255))
 
     # 5. Border clearing using BFS
-    binary_mask = normalized > 25
-    visited = np.zeros_like(binary_mask, dtype=bool)
-    queue = deque()
+    if h >= 200:
+        binary_mask = normalized > 25
+        visited = np.zeros_like(binary_mask, dtype=bool)
+        queue = deque()
 
-    for x in range(w):
-        if binary_mask[0, x]:
-            queue.append((0, x))
-            visited[0, x] = True
-        if binary_mask[h-1, x]:
-            queue.append((h-1, x))
-            visited[h-1, x] = True
-    for y in range(1, h-1):
-        if binary_mask[y, 0]:
-            queue.append((y, 0))
-            visited[y, 0] = True
-        if binary_mask[y, w-1]:
-            queue.append((y, w-1))
-            visited[y, w-1] = True
+        for x in range(w):
+            if binary_mask[0, x]:
+                queue.append((0, x))
+                visited[0, x] = True
+            if binary_mask[h-1, x]:
+                queue.append((h-1, x))
+                visited[h-1, x] = True
+        for y in range(1, h-1):
+            if binary_mask[y, 0]:
+                queue.append((y, 0))
+                visited[y, 0] = True
+            if binary_mask[y, w-1]:
+                queue.append((y, w-1))
+                visited[y, w-1] = True
 
-    while queue:
-        cy, cx = queue.popleft()
-        binary_mask[cy, cx] = False
-        for dy, dx in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
-            ny, nx = cy + dy, cx + dx
-            if 0 <= ny < h and 0 <= nx < w and not visited[ny, nx] and binary_mask[ny, nx]:
-                visited[ny, nx] = True
-                queue.append((ny, nx))
+        while queue:
+            cy, cx = queue.popleft()
+            binary_mask[cy, cx] = False
+            for dy, dx in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+                ny, nx = cy + dy, cx + dx
+                if 0 <= ny < h and 0 <= nx < w and not visited[ny, nx] and binary_mask[ny, nx]:
+                    visited[ny, nx] = True
+                    queue.append((ny, nx))
 
-    normalized[~binary_mask] = 0
+        normalized[~binary_mask] = 0
 
     # 6. Crop to active bounding box
     active = normalized > 15
