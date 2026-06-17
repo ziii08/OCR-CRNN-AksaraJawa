@@ -172,6 +172,18 @@ def main() -> None:
         optimizer=keras.optimizers.Adam(learning_rate=args.lr)
     )
     
+    # Preload checkpoint weights (transfer learning) if they exist, ignoring Dense layer mismatch
+    checkpoint_weights_path = save_dir / "crnn_checkpoint.weights.h5"
+    if checkpoint_weights_path.exists():
+        print(f"\nPreloading checkpoint weights from {checkpoint_weights_path} ...")
+        try:
+            # Load weights by name, skipping mismatch on the final dense layer
+            # because the vocabulary size changed (added Swara vowels)
+            training_model.load_weights(str(checkpoint_weights_path), by_name=True, skip_mismatch=True)
+            print("Successfully preloaded base model weights for transfer learning!")
+        except Exception as e:
+            print(f"WARNING: Could not preload checkpoint weights: {e}")
+    
     # Callbacks
     callbacks = [
         keras.callbacks.EarlyStopping(
@@ -213,10 +225,6 @@ def main() -> None:
     keras_path = save_dir / "aksara_crnn.keras"
     base_model.save(str(keras_path))
     print(f"Base Keras model saved to {keras_path}")
-    
-    # Export Inference model to TFLite
-    print("\nConverting inference model to TFLite ...")
-    tflite_path = save_dir / "aksara_crnn.tflite"
     
     try:
         # Try converting directly first (works if CPU-only or no GPU-specific ops initialized)

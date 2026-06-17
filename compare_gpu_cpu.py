@@ -73,7 +73,7 @@ def preprocess_image(image_path: str) -> np.ndarray:
 
     # Resize keeping aspect ratio, pad to 256x64 canvas
     canvas = np.zeros((64, 256), dtype=np.uint8)
-    scale = 32.0 / crop_h
+    scale = 52.0 / crop_h
     if crop_w * scale > 240:
         scale = 240.0 / crop_w
 

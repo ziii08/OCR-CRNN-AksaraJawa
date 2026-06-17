@@ -269,13 +269,21 @@ def generate_samples(
                 # Hard negative mining: 30% of samples start with ha/ya/la
                 use_hard_negative = random.random() < 0.30
 
-                num_words = random.randint(3, 8)
+                num_words = random.randint(1, 3)
                 for word_idx in range(num_words):
                     word_labels = []
                     if random.random() < 0.1:  # 10% chance to generate digits
                         num_digits = random.randint(1, 3)
                         for _ in range(num_digits):
                             word_labels.append(random.choice(digits))
+                    elif random.random() < 0.15:  # 15% chance to start word with a Swara vowel
+                        word_labels.append(random.choice(["swara_a", "swara_i", "swara_u", "swara_e", "swara_o"]))
+                        if random.random() < 0.5:  # 50% chance to append a second syllable
+                            consonant = random.choice(consonants)
+                            word_labels.append(consonant)
+                            if random.random() < 0.6:
+                                s = random.choice(sandhangan)
+                                word_labels.append(s)
                     else:
                         num_syllables = random.randint(1, 3)
                         for syl_idx in range(num_syllables):
@@ -290,9 +298,6 @@ def generate_samples(
                                 word_labels.append(s)
                                 if s == "pangkon":
                                     break
-                    
-                    if len(chosen_labels) + len(word_labels) > 24:
-                        break
                     chosen_labels.extend(word_labels)
                     word_label_counts.append(len(word_labels))
                     word_texts.append("".join([vocab.label_to_char[lbl] for lbl in word_labels]))
@@ -312,7 +317,7 @@ def generate_samples(
                     "rarangken_paten"
                 ]
 
-                num_words = random.randint(3, 8)
+                num_words = random.randint(1, 3)
                 for _ in range(num_words):
                     word_labels = []
                     if random.random() < 0.1:  # 10% chance to generate digits
@@ -332,15 +337,12 @@ def generate_samples(
                                     word_labels.append(r)
                                     if r == "rarangken_paten":
                                         break
-                    
-                    if len(chosen_labels) + len(word_labels) > 24:
-                        break
                     chosen_labels.extend(word_labels)
                     word_label_counts.append(len(word_labels))
                     word_texts.append("".join([vocab.label_to_char[lbl] for lbl in word_labels]))
 
-            # Restrict total label length and ensure we have at least 3 words
-            if len(word_texts) >= 3 and len(chosen_labels) <= 24:
+            # Restrict total label length to 16
+            if len(chosen_labels) <= 16:
                 break
 
         # Join words with space for rendering
@@ -468,7 +470,12 @@ def main() -> None:
     args = parser.parse_args()
 
 
-
+    if args.script == "sunda":
+        print("==========================================================================")
+        print(" Pipeline stopped after Aksara Jawa training per user request. ")
+        print(" Please test the Javanese model before proceeding to Sundanese training. ")
+        print("==========================================================================")
+        sys.exit(1)
 
     vocab = ScriptVocab(args.script)
     output_dir = PROJECT_ROOT / "data" / "dataset" / args.script

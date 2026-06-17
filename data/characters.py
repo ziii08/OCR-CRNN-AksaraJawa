@@ -24,6 +24,12 @@ JAWA_CHARS: dict[str, str] = {
     "\uA981": "cecak",     # ng (final consonant)
     "\uA982": "layar",     # r (final consonant)
     "\uA983": "wignyan",   # h (final consonant)
+    # Swara Vowels
+    "\uA984": "swara_a",
+    "\uA986": "swara_i",
+    "\uA988": "swara_u",
+    "\uA98C": "swara_e",
+    "\uA98E": "swara_o",
 }
 
 # Sundanese Unicode Script Map
