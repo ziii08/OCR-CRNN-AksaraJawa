@@ -29,7 +29,7 @@ rm -rf "$PROJECT_DIR/data/dataset/jawa"
 
 # 2. Generate Javanese dataset (30,000 training, 3,000 validation samples)
 echo -e "\n[Step 1/3] Generating Javanese sentence images..."
-$PYTHON "$PROJECT_DIR/data/generate_sequence.py" --script jawa --train-samples 30000 --val-samples 3000
+$PYTHON "$PROJECT_DIR/data/generate_sequence.py" --script jawa --train-samples 50000 --val-samples 3000
 
 # 3. Train Javanese model
 echo -e "\n[Step 2/3] Training Javanese CRNN + CTC model..."
