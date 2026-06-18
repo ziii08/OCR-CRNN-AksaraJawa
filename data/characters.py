@@ -6,11 +6,28 @@ from __future__ import annotations
 
 # Javanese Unicode Script Map
 JAWA_CHARS: dict[str, str] = {
-    # Consonants
+    # Consonants (Nglegena)
     "\uA9B2": "ha", "\uA9A4": "na", "\uA995": "ca", "\uA9AB": "ra", "\uA98F": "ka",
     "\uA9A2": "da", "\uA9A0": "ta", "\uA9B1": "sa", "\uA9AE": "wa", "\uA9AD": "la",
     "\uA9A5": "pa", "\uA99D": "dha", "\uA997": "ja", "\uA9AA": "ya", "\uA99A": "nya",
     "\uA9A9": "ma", "\uA992": "ga", "\uA9A7": "ba", "\uA99B": "tha", "\uA994": "nga",
+    # Additional Murda, Mahaprana, and Special Consonants
+    "\uA990": "qa",            # Ka sasak (ꦐ)
+    "\uA991": "ka_murda",      # (ꦑ)
+    "\uA993": "ga_murda",      # (ꦓ)
+    "\uA996": "ca_murda",      # (ꦖ)
+    "\uA998": "ja_murda",      # (ꦘ)
+    "\uA999": "ja_mahaprana",  # (ꦙ)
+    "\uA99C": "tha_murda",     # (ꦜ)
+    "\uA99E": "dha_murda",     # (ꦞ)
+    "\uA99F": "na_murda",      # (ꦟ)
+    "\uA9A1": "ta_murda",      # (ꦡ)
+    "\uA9A3": "da_mahaprana",  # (ꦣ)
+    "\uA9A6": "pa_murda",      # (ꦦ)
+    "\uA9A8": "ba_murda",      # (ꦨ)
+    "\uA9AC": "ra_agung",      # (ꦬ)
+    "\uA9AF": "sa_murda",      # (ꦯ)
+    "\uA9B0": "sa_mahaprana",  # (ꦰ)
     # Digits
     "\uA9D0": "angka_0", "\uA9D1": "angka_1", "\uA9D2": "angka_2", "\uA9D3": "angka_3",
     "\uA9D4": "angka_4", "\uA9D5": "angka_5", "\uA9D6": "angka_6", "\uA9D7": "angka_7",
@@ -24,12 +41,29 @@ JAWA_CHARS: dict[str, str] = {
     "\uA981": "cecak",     # ng (final consonant)
     "\uA982": "layar",     # r (final consonant)
     "\uA983": "wignyan",   # h (final consonant)
+    # New Sandhangan (Vowels/Medials/Modifiers)
+    "\uA9B4": "tarung",        # o / long vowel modifier (ꦴ)
+    "\uA9BE": "pengkal",       # medial y (ꦾ)
+    "\uA9BF": "cakra",         # medial r (ꦿ)
+    "\uA9BD": "cakra_keret",   # medial re (ꦽ)
+    "\uA9C3": "cecak_telu",    # sound modifier (꦳)
+    "\uA9BB": "dirga_mure",    # vowel sign ai (ꦻ)
+    "\uA9B7": "wulu_melik",    # vowel sign i dirga (ꦷ)
+    "\uA9B9": "suku_mendut",   # vowel sign u dirga (ꦹ)
+    "\uA9B5": "tolong",        # vowel sign tolong (ꦵ)
+    "\uA980": "panyangga",     # cecak muan (ꦀ)
     # Swara Vowels
     "\uA984": "swara_a",
     "\uA986": "swara_i",
     "\uA988": "swara_u",
     "\uA98C": "swara_e",
     "\uA98E": "swara_o",
+    "\uA985": "swara_i_mahaprana", # (ꦅ)
+    "\uA987": "swara_i_dirga",     # (ꦇ)
+    "\uA989": "pa_cerek",          # (ꦉ)
+    "\uA98A": "nga_lelet",         # (ꦊ)
+    "\uA98B": "nga_lelet_raswadi", # (ꦋ)
+    "\uA98D": "swara_ai",          # (ꦍ)
     # Javanese Punctuation
     "\uA9C8": "pada_lingsa",    # Comma (꧈)
     "\uA9C9": "pada_lungsi",    # Period (꧉)

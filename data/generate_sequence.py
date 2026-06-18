@@ -313,10 +313,23 @@ def generate_samples(
                             word_label_counts.append(len(word_labels))
                             word_texts.append("".join([vocab.label_to_char[lbl] for lbl in word_labels]))
                 else:
-                    consonants = ["ha", "na", "ca", "ra", "ka", "da", "ta", "sa", "wa", "la", "pa", "dha", "ja", "ya", "nya", "ma", "ga", "ba", "tha", "nga"]
+                    consonants = [
+                        "ha", "na", "ca", "ra", "ka", "da", "ta", "sa", "wa", "la", "pa", "dha", "ja", "ya", "nya", "ma", "ga", "ba", "tha", "nga",
+                        "qa", "ka_murda", "ga_murda", "ca_murda", "ja_murda", "ja_mahaprana", "tha_murda", "dha_murda", "na_murda", "ta_murda", 
+                        "da_mahaprana", "pa_murda", "ba_murda", "ra_agung", "sa_murda", "sa_mahaprana"
+                    ]
                     hard_negative_consonants = ["ha", "ya", "la"]
                     digits = ["angka_0", "angka_1", "angka_2", "angka_3", "angka_4", "angka_5", "angka_6", "angka_7", "angka_8", "angka_9"]
-                    sandhangan = ["wulu", "suku", "taling", "pepet", "cecak", "layar", "wignyan", "pangkon"]
+                    
+                    # Medial sandhangan
+                    medials = ["cakra", "pengkal", "cakra_keret"]
+                    # Vowel sandhangan
+                    vowels = [
+                        "wulu", "suku", "pepet", "taling", "taling_tarung", 
+                        "dirga_mure", "dirga_mure_tarung", "wulu_melik", "suku_mendut", "tolong"
+                    ]
+                    # Final sandhangan
+                    finals = ["cecak", "layar", "wignyan", "panyangga", "pangkon"]
 
                     # Hard negative mining: 30% of samples start with ha/ya/la
                     use_hard_negative = random.random() < 0.30
@@ -329,13 +342,16 @@ def generate_samples(
                             for _ in range(num_digits):
                                 word_labels.append(random.choice(digits))
                         elif random.random() < 0.15:  # 15% chance to start word with a Swara vowel
-                            word_labels.append(random.choice(["swara_a", "swara_i", "swara_u", "swara_e", "swara_o"]))
+                            word_labels.append(random.choice([
+                                "swara_a", "swara_i", "swara_u", "swara_e", "swara_o",
+                                "swara_i_mahaprana", "swara_i_dirga", "pa_cerek", "nga_lelet", 
+                                "nga_lelet_raswadi", "swara_ai"
+                            ]))
                             if random.random() < 0.5:  # 50% chance to append a second syllable
                                 consonant = random.choice(consonants)
                                 word_labels.append(consonant)
-                                if random.random() < 0.6:
-                                    s = random.choice(sandhangan)
-                                    word_labels.append(s)
+                                if random.random() < 0.5:
+                                    word_labels.append(random.choice(["wulu", "suku", "cecak", "layar", "wignyan"]))
                         else:
                             num_syllables = random.randint(1, 3)
                             for syl_idx in range(num_syllables):
@@ -345,11 +361,33 @@ def generate_samples(
                                 else:
                                     consonant = random.choice(consonants)
                                 word_labels.append(consonant)
-                                if random.random() < 0.6:  # 60% chance to add sandhangan
-                                    s = random.choice(sandhangan)
-                                    word_labels.append(s)
-                                    if s == "pangkon":
+                                
+                                has_cakra_keret = False
+                                
+                                # 1. 15% chance for medial sandhangan (cakra, pengkal, cakra_keret)
+                                if random.random() < 0.15:
+                                    m = random.choice(medials)
+                                    word_labels.append(m)
+                                    if m == "cakra_keret":
+                                        has_cakra_keret = True
+                                
+                                # 2. 60% chance for vowel sandhangan (only if not cakra_keret)
+                                if not has_cakra_keret and random.random() < 0.60:
+                                    v = random.choice(vowels)
+                                    if v == "taling_tarung":
+                                        word_labels.extend(["taling", "tarung"])
+                                    elif v == "dirga_mure_tarung":
+                                        word_labels.extend(["dirga_mure", "tarung"])
+                                    else:
+                                        word_labels.append(v)
+                                
+                                # 3. 30% chance for final sandhangan
+                                if random.random() < 0.30:
+                                    f = random.choice(finals)
+                                    word_labels.append(f)
+                                    if f == "pangkon":
                                         break
+                                        
                         chosen_labels.extend(word_labels)
                         word_label_counts.append(len(word_labels))
                         word_texts.append("".join([vocab.label_to_char[lbl] for lbl in word_labels]))
@@ -393,8 +431,8 @@ def generate_samples(
                     word_label_counts.append(len(word_labels))
                     word_texts.append("".join([vocab.label_to_char[lbl] for lbl in word_labels]))
 
-            # Restrict total label length to 16
-            if len(chosen_labels) <= 16:
+            # Restrict total label length to 24 (expanded from 16 to support longer target sentences and stacked combinations)
+            if len(chosen_labels) <= 24:
                 break
 
         # Join words with space for rendering
