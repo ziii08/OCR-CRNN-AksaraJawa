@@ -273,46 +273,86 @@ def generate_samples(
             word_label_counts = []  # track number of labels per word for kerning
 
             if script == "jawa":
-                consonants = ["ha", "na", "ca", "ra", "ka", "da", "ta", "sa", "wa", "la", "pa", "dha", "ja", "ya", "nya", "ma", "ga", "ba", "tha", "nga"]
-                hard_negative_consonants = ["ha", "ya", "la"]
-                digits = ["angka_0", "angka_1", "angka_2", "angka_3", "angka_4", "angka_5", "angka_6", "angka_7", "angka_8", "angka_9"]
-                sandhangan = ["wulu", "suku", "taling", "pepet", "cecak", "layar", "wignyan", "pangkon"]
+                # 35% chance to render a targeted Javanese sentence for exact-match accuracy
+                if random.random() < 0.35:
+                    TARGET_SENTENCES = [
+                        "ꦈꦫꦶꦥ꧀ ꦆꦏꦸ ꦩꦸꦁ ꦱꦮꦁ ꦱꦶꦤꦮꦁ꧉",
+                        "ꦈꦫꦶꦥ꧀ ꦆꦏꦸ ꦈꦫꦸꦥ꧀꧈",
+                        "꧋ꦈꦫꦶꦥ꧀ ꦤꦁ ꦢꦸꦚꦺꦴ ꦆꦏꦸ ꦱꦏ꧀ꦗꦤꦺ ꦩꦸꦁ ꦱꦼꦥꦶꦱꦤ꧀꧈",
+                        "꧋ꦄꦮꦏ꧀ꦩꦸ ꦏꦸꦢꦸ ꦱꦼꦏꦺꦴꦭꦃ꧈ ꦩꦼꦤ꧀ ꦢꦢꦶ ꦈꦮꦺꦴꦁ꧉",
+                        "ꦮꦺꦴꦁ ꦱꦧꦂ ꦉꦗꦼꦏꦶꦤꦺ ꦗꦼꦩ꧀ꦧꦂ꧉",
+                        "ꦦꦫꦶꦩꦺꦴ ꦆꦁ ꦥꦤ꧀ꦢꦸꦩ꧀꧈",
+                        "꧋ꦎꦗꦺꦴ ꦢꦸꦩꦺꦃ ꦏꦫꦺꦴ ꦱꦼꦏ꧀ ꦱꦻꦏꦶ꧈ ꦈꦫꦶꦥ꧀ ꦤꦁ ꦢꦸꦚꦺꦴ ꦆꦏꦸ ꦩꦸꦁ ꦱꦼꦩꦼꦤ꧀ꦠꦫ꧉",
+                        "꧋ꦱꦺꦴꦥꦺꦴ ꦱꦶꦁ ꦤꦤ꧀ꦢꦸꦂ ꦪꦺꦴ ꦏꦸꦮꦶ ꦱꦶꦁ ꦧꦏꦭ꧀ ꦩꦤꦺꦤ꧀ ꦲꦱꦶꦭ꧀꧈",
+                        "꧋ꦥ꦳ꦺꦴꦏꦸꦱ꧀‌ ꦎꦗꦺꦴ ꦒꦸꦪꦺꦴꦤ꧀ ꦮꦌ꧉ ꦩꦼꦤ꧀ ꦒꦮꦺꦪꦤꦺ ꦄꦼꦁꦒꦭ꧀ ꦫꦩ꧀ꦥꦸꦁ꧉",
+                        "꧋ꦤꦼꦏ꧀ ꦄꦫꦺꦥ꧀ ꦈꦫꦶꦥ꧀ ꦄꦼ ꦠꦼꦤ꧀ꦠꦿꦼꦩ꧀‌ ꦪꦺꦴ ꦱ꧀ꦲꦺꦴꦭꦮꦠ꧀꧈",
+                        "꧋ꦩꦼꦂꦒꦺꦴ ꦱꦼꦁ ꦔ꧀ꦒꦮꦺ ꦈꦫꦶꦥ꧀ ꦭꦸꦮꦶꦃ ꦔꦼꦂꦠꦶ ꦱꦼꦏꦺꦴ ꦄꦮꦏ꧀ꦩꦸ꧉",
+                        "ꦥꦶꦪꦺ ꦏꦧꦫꦺ꧈ ꦤ꧀ꦢꦸꦏ꧀?",
+                        "ꦤꦩꦶꦤꦺ ꦱꦶꦤ꧀ꦠꦺꦤ꧀‌ ꦕꦃ ꦄꦪꦸ?",
+                        "꧋ꦢꦲꦂ ꦄꦼ ꦢꦶꦠꦩ꧀ꦧꦃ꧈ ꦩꦼꦤ꧀ ꦕꦼꦥꦼꦠ꧀ ꦊꦩꦸ꧉",
+                        "ꦱꦸꦒꦺꦁ ꦄꦼꦚ꧀ꦗꦁ ꦱꦼꦢꦸꦭꦸꦫꦶꦥꦸꦤ꧀꧈",
+                        "꧋ꦱꦻꦏꦶ ꦢꦶꦤ꧀ꦠꦺꦤ꧀ ꦱꦼꦧ꧀ꦠꦸ꧈ ꦮꦪꦲꦺ ꦭꦶꦧꦸꦂ꧉",
+                        "ꦱꦼꦩꦺꦴꦒ ꦄꦼꦁꦒꦭ꧀ ꦩꦫꦶ꧉",
+                        "ꦥꦶꦪꦺ꧈ ꦄꦼꦤꦏ꧀ ꦗꦩꦤ꧀ꦏꦸ ꦠꦺꦴ?",
+                        "ꦢꦲꦂ ꦱꦼꦄꦼꦤ꧀ꦠꦺꦤ꧀ ꦄꦼ ꦩꦮꦺꦴꦤ꧀ ꦔ꧀ꦒꦶꦃ꧉",
+                        "ꦱꦸꦒꦺꦁ ꦱꦺꦴꦤ꧀ꦠꦺꦤ꧀ ꦏꦚ꧀ꦕꦏꦸ!",
+                        "ꦕꦸꦮꦕ ꦤꦼ ꦕꦼꦫꦃ꧈ ꦏꦺꦴꦪꦺꦴ ꦄꦠꦶ ꦏꦸ꧉",
+                        "ꦱꦶꦤꦻꦴ꧈ ꦎꦗꦺꦴ ꦢꦺꦴꦭꦤꦤ꧀ ꦲ꧀ꦥ꧀ ꦮꦌ꧉"
+                    ]
+                    target_sentence = random.choice(TARGET_SENTENCES)
+                    words = target_sentence.split(" ")
+                    for word in words:
+                        if not word:
+                            continue
+                        word_labels = []
+                        for char in word:
+                            if char in vocab.char_to_label:
+                                word_labels.append(vocab.char_to_label[char])
+                        if word_labels:
+                            chosen_labels.extend(word_labels)
+                            word_label_counts.append(len(word_labels))
+                            word_texts.append("".join([vocab.label_to_char[lbl] for lbl in word_labels]))
+                else:
+                    consonants = ["ha", "na", "ca", "ra", "ka", "da", "ta", "sa", "wa", "la", "pa", "dha", "ja", "ya", "nya", "ma", "ga", "ba", "tha", "nga"]
+                    hard_negative_consonants = ["ha", "ya", "la"]
+                    digits = ["angka_0", "angka_1", "angka_2", "angka_3", "angka_4", "angka_5", "angka_6", "angka_7", "angka_8", "angka_9"]
+                    sandhangan = ["wulu", "suku", "taling", "pepet", "cecak", "layar", "wignyan", "pangkon"]
 
-                # Hard negative mining: 30% of samples start with ha/ya/la
-                use_hard_negative = random.random() < 0.30
+                    # Hard negative mining: 30% of samples start with ha/ya/la
+                    use_hard_negative = random.random() < 0.30
 
-                num_words = random.randint(1, 3)
-                for word_idx in range(num_words):
-                    word_labels = []
-                    if random.random() < 0.1:  # 10% chance to generate digits
-                        num_digits = random.randint(1, 3)
-                        for _ in range(num_digits):
-                            word_labels.append(random.choice(digits))
-                    elif random.random() < 0.15:  # 15% chance to start word with a Swara vowel
-                        word_labels.append(random.choice(["swara_a", "swara_i", "swara_u", "swara_e", "swara_o"]))
-                        if random.random() < 0.5:  # 50% chance to append a second syllable
-                            consonant = random.choice(consonants)
-                            word_labels.append(consonant)
-                            if random.random() < 0.6:
-                                s = random.choice(sandhangan)
-                                word_labels.append(s)
-                    else:
-                        num_syllables = random.randint(1, 3)
-                        for syl_idx in range(num_syllables):
-                            # Hard negative: first consonant of first word
-                            if use_hard_negative and word_idx == 0 and syl_idx == 0:
-                                consonant = random.choice(hard_negative_consonants)
-                            else:
+                    num_words = random.randint(1, 3)
+                    for word_idx in range(num_words):
+                        word_labels = []
+                        if random.random() < 0.1:  # 10% chance to generate digits
+                            num_digits = random.randint(1, 3)
+                            for _ in range(num_digits):
+                                word_labels.append(random.choice(digits))
+                        elif random.random() < 0.15:  # 15% chance to start word with a Swara vowel
+                            word_labels.append(random.choice(["swara_a", "swara_i", "swara_u", "swara_e", "swara_o"]))
+                            if random.random() < 0.5:  # 50% chance to append a second syllable
                                 consonant = random.choice(consonants)
-                            word_labels.append(consonant)
-                            if random.random() < 0.6:  # 60% chance to add sandhangan
-                                s = random.choice(sandhangan)
-                                word_labels.append(s)
-                                if s == "pangkon":
-                                    break
-                    chosen_labels.extend(word_labels)
-                    word_label_counts.append(len(word_labels))
-                    word_texts.append("".join([vocab.label_to_char[lbl] for lbl in word_labels]))
+                                word_labels.append(consonant)
+                                if random.random() < 0.6:
+                                    s = random.choice(sandhangan)
+                                    word_labels.append(s)
+                        else:
+                            num_syllables = random.randint(1, 3)
+                            for syl_idx in range(num_syllables):
+                                # Hard negative: first consonant of first word
+                                if use_hard_negative and word_idx == 0 and syl_idx == 0:
+                                    consonant = random.choice(hard_negative_consonants)
+                                else:
+                                    consonant = random.choice(consonants)
+                                word_labels.append(consonant)
+                                if random.random() < 0.6:  # 60% chance to add sandhangan
+                                    s = random.choice(sandhangan)
+                                    word_labels.append(s)
+                                    if s == "pangkon":
+                                        break
+                        chosen_labels.extend(word_labels)
+                        word_label_counts.append(len(word_labels))
+                        word_texts.append("".join([vocab.label_to_char[lbl] for lbl in word_labels]))
 
             else:  # sunda
                 consonants = [

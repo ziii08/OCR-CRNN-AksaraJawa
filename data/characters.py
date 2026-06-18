@@ -30,6 +30,12 @@ JAWA_CHARS: dict[str, str] = {
     "\uA988": "swara_u",
     "\uA98C": "swara_e",
     "\uA98E": "swara_o",
+    # Javanese Punctuation
+    "\uA9C8": "pada_lingsa",    # Comma (꧈)
+    "\uA9C9": "pada_lungsi",    # Period (꧉)
+    "\uA9CB": "adeg_adeg",      # Paragraph start (꧋)
+    "\uA9C6": "pada_pangkat",   # Colon (꧇)
+    "?": "tanda_tanya",         # Question mark
 }
 
 # Sundanese Unicode Script Map
