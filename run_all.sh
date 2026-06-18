@@ -33,7 +33,7 @@ $PYTHON "$PROJECT_DIR/data/generate_sequence.py" --script jawa --train-samples 5
 
 # 3. Train Javanese model
 echo -e "\n[Step 2/3] Training Javanese CRNN + CTC model..."
-$PYTHON "$PROJECT_DIR/model/train.py" --script jawa --epochs 30 --lr 1e-3
+$PYTHON "$PROJECT_DIR/model/train.py" --script jawa --epochs 30 --lr 3e-4
 
 # 4. Deploy Javanese model to Flutter assets
 if [ -d "$PROJECT_DIR/../OCR-AksaraTest" ]; then
