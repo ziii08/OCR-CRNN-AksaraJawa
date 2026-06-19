@@ -143,8 +143,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Train sequence CRNN model")
     parser.add_argument("--script", type=str, required=True, choices=["jawa", "sunda"])
     parser.add_argument("--epochs", type=int, default=25)
-    parser.add_argument("--lr", type=float, default=1e-3)
+    parser.add_argument("--lr", type=float, default=5e-4)
     args = parser.parse_args()
+
+    pass
     
     script_dir = PROJECT_ROOT / "data" / "dataset" / args.script
     save_dir = PROJECT_ROOT / "model" / "saved" / args.script
@@ -188,14 +190,16 @@ def main() -> None:
     callbacks = [
         keras.callbacks.EarlyStopping(
             monitor="val_loss",
-            patience=10,
-            restore_best_weights=True
+            patience=15,
+            restore_best_weights=True,
+            verbose=1
         ),
         keras.callbacks.ReduceLROnPlateau(
             monitor="val_loss",
-            factor=0.5,
-            patience=3,
-            min_lr=1e-5
+            factor=0.4,
+            patience=4,
+            min_lr=5e-6,
+            verbose=1
         ),
         keras.callbacks.ModelCheckpoint(
             filepath=str(save_dir / "crnn_checkpoint.weights.h5"),
@@ -239,37 +243,57 @@ def main() -> None:
         tflite_path.write_bytes(tflite_model)
         print(f"TFLite model saved to {tflite_path}  ({len(tflite_model) / 1024:.1f} KB)")
     except Exception as e:
-        print(f"Direct conversion failed ({e}). Spawning CPU-only subprocess for TFLite conversion...")
+        print(f"Direct conversion failed ({e}). Trying CPU-only subprocess for TFLite conversion...")
         import os
         import subprocess
-        
-        conversion_code = f"""
-import sys
+
+        env = os.environ.copy()
+        env["CUDA_VISIBLE_DEVICES"] = ""  # Force CPU only
+        env["TF_CUDNN_USE_AUTOTUNE"] = "0"
+
+        conversion_script = str(save_dir / "_convert_tflite.py")
+        conversion_code = f'''import os, sys
+os.environ["CUDA_VISIBLE_DEVICES"] = ""
+os.environ["TF_CUDNN_USE_AUTOTUNE"] = "0"
 import tensorflow as tf
 from pathlib import Path
-sys.path.insert(0, '{PROJECT_ROOT}')
+sys.path.insert(0, "{PROJECT_ROOT}")
 from data.characters import ScriptVocab
 from model.architecture import create_model
 
-vocab = ScriptVocab('{args.script}')
+vocab = ScriptVocab("{args.script}")
 training_model, inference_model, _ = create_model(
     num_classes=vocab.num_classes,
     img_width={IMG_WIDTH},
     img_height={IMG_HEIGHT}
 )
-training_model(tf.zeros((1, {IMG_HEIGHT}, {IMG_WIDTH}, 1)))
-training_model.load_weights('{checkpoint_weights_path}')
+# Build model by running a dummy forward pass
+dummy = tf.zeros((1, {IMG_HEIGHT}, {IMG_WIDTH}, 1))
+training_model(dummy)
+training_model.load_weights("{checkpoint_weights_path}")
 
+print("Converting to TFLite in CPU-only mode...")
 converter = tf.lite.TFLiteConverter.from_keras_model(inference_model)
 converter.target_spec.supported_ops = [tf.lite.OpsSet.TFLITE_BUILTINS]
+converter.optimizations = [tf.lite.Optimize.DEFAULT]
 tflite_model = converter.convert()
-Path('{tflite_path}').write_bytes(tflite_model)
-print("TFLite conversion in CPU subprocess succeeded!")
-"""
-        env = os.environ.copy()
-        env["CUDA_VISIBLE_DEVICES"] = ""
-        subprocess.run([sys.executable, "-c", conversion_code], env=env, check=True)
-        print(f"TFLite model saved successfully at {tflite_path}")
+Path("{tflite_path}").write_bytes(tflite_model)
+print(f"TFLite conversion succeeded! Size: {{len(tflite_model)/1024:.1f}} KB")
+'''
+        with open(conversion_script, "w") as f:
+            f.write(conversion_code)
+
+        result = subprocess.run([sys.executable, conversion_script], env=env,
+                                capture_output=True, text=True)
+        print(result.stdout)
+        if result.returncode != 0:
+            print(f"ERROR in CPU subprocess:\n{result.stderr}")
+            raise RuntimeError("TFLite conversion failed even in CPU mode")
+        else:
+            print(f"TFLite model saved successfully at {tflite_path}")
+
+        # Cleanup temp script
+        Path(conversion_script).unlink(missing_ok=True)
     
     # Save vocab mapping JSON for Flutter app
     labels_mapping = {

@@ -7,7 +7,7 @@ Upgraded architecture:
 - 6 CNN blocks for higher resolution handling
 - 2-layer BiLSTM(256) with dropout
 - 128 output timesteps
-- Dense projection 256
+- Dense projection 512
 """
 
 from __future__ import annotations
@@ -171,14 +171,23 @@ def create_model(
     x = layers.Permute((2, 1, 3), name="permute")(x)  # [batch, 64, 1, 256]
     x = layers.Reshape(target_shape=(64, 256), name="reshape")(x)  # [batch, 64, 256]
 
-    # Dense projection before RNN (256 units)
-    x = layers.Dense(256, name="dense1")(x)
+    # Dense projection before RNN (512 units)
+    x = layers.Dense(512, name="dense1")(x)
     x = layers.BatchNormalization(name="bn_dense1")(x)
     x = layers.ReLU(name="relu_dense1")(x)
     x = layers.Dropout(0.3, name="dropout1")(x)
 
-    # RNN: 1-layer Bidirectional LSTM(128) with dropout
-    x = layers.Bidirectional(layers.LSTM(128, return_sequences=True), name="lstm1")(x)
+    # RNN: 2-layer Bidirectional LSTM(256) with dropout
+    x = layers.Bidirectional(
+        layers.LSTM(256, return_sequences=True, dropout=0.1, recurrent_dropout=0.0),
+        name="lstm1"
+    )(x)
+    x = layers.Dropout(0.2, name="dropout_lstm1")(x)
+    x = layers.Bidirectional(
+        layers.LSTM(256, return_sequences=True, dropout=0.1, recurrent_dropout=0.0),
+        name="lstm2"
+    )(x)
+    x = layers.Dropout(0.2, name="dropout_lstm2")(x)
 
     # Output logits (activation=None)
     y_pred = layers.Dense(num_classes + 1, activation=None, name="dense2")(x)

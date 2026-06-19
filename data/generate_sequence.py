@@ -313,20 +313,33 @@ def generate_samples(
                             word_label_counts.append(len(word_labels))
                             word_texts.append("".join([vocab.label_to_char[lbl] for lbl in word_labels]))
                 else:
-                    consonants = [
-                        "ha", "na", "ca", "ra", "ka", "da", "ta", "sa", "wa", "la", "pa", "dha", "ja", "ya", "nya", "ma", "ga", "ba", "tha", "nga",
-                        "qa", "ka_murda", "ga_murda", "ca_murda", "ja_murda", "ja_mahaprana", "tha_murda", "dha_murda", "na_murda", "ta_murda", 
+                    # Basic consonants (higher weight) + murda/mahaprana (boosted with 2x presence)
+                    basic_consonants = [
+                        "ha", "na", "ca", "ra", "ka", "da", "ta", "sa", "wa", "la",
+                        "pa", "dha", "ja", "ya", "nya", "ma", "ga", "ba", "tha", "nga"
+                    ]
+                    murda_consonants = [
+                        "qa", "ka_murda", "ga_murda", "ca_murda", "ja_murda", "ja_mahaprana",
+                        "tha_murda", "dha_murda", "na_murda", "ta_murda",
                         "da_mahaprana", "pa_murda", "ba_murda", "ra_agung", "sa_murda", "sa_mahaprana"
                     ]
-                    hard_negative_consonants = ["ha", "ya", "la"]
+                    # 60% chance basic, 40% chance murda (to boost rare class learning)
+                    consonants = basic_consonants + murda_consonants  # keep combined for random.choice
+                    def pick_consonant():
+                        if random.random() < 0.40:
+                            return random.choice(murda_consonants)
+                        return random.choice(basic_consonants)
+                    hard_negative_consonants = ["ha", "ya", "la", "na", "ka", "da", "ba", "nya"]
                     digits = ["angka_0", "angka_1", "angka_2", "angka_3", "angka_4", "angka_5", "angka_6", "angka_7", "angka_8", "angka_9"]
                     
                     # Medial sandhangan
                     medials = ["cakra", "pengkal", "cakra_keret"]
-                    # Vowel sandhangan
+                    # Vowel sandhangan options (taling_tarung and dirga_mure_tarung are combos, handled below)
                     vowels = [
-                        "wulu", "suku", "pepet", "taling", "taling_tarung", 
-                        "dirga_mure", "dirga_mure_tarung", "wulu_melik", "suku_mendut", "tolong"
+                        "wulu", "wulu", "suku", "suku", "pepet",          # common vowels (2x weight)
+                        "taling", "taling", "taling_tarung",              # taling variants
+                        "dirga_mure", "dirga_mure_tarung",                # rare vowels
+                        "wulu_melik", "suku_mendut", "tolong"             # very rare
                     ]
                     # Final sandhangan
                     finals = ["cecak", "layar", "wignyan", "panyangga", "pangkon"]
@@ -348,7 +361,7 @@ def generate_samples(
                                 "nga_lelet_raswadi", "swara_ai"
                             ]))
                             if random.random() < 0.5:  # 50% chance to append a second syllable
-                                consonant = random.choice(consonants)
+                                consonant = pick_consonant()
                                 word_labels.append(consonant)
                                 if random.random() < 0.5:
                                     word_labels.append(random.choice(["wulu", "suku", "cecak", "layar", "wignyan"]))
@@ -359,7 +372,7 @@ def generate_samples(
                                 if use_hard_negative and word_idx == 0 and syl_idx == 0:
                                     consonant = random.choice(hard_negative_consonants)
                                 else:
-                                    consonant = random.choice(consonants)
+                                    consonant = pick_consonant()
                                 word_labels.append(consonant)
                                 
                                 has_cakra_keret = False
