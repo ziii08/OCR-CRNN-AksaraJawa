@@ -1,4 +1,4 @@
-# 🚀 Panduan Training Javanese Sequence OCR di Google Colab (GPU)
+# Panduan Training Javanese Sequence OCR di Google Colab (GPU)
 
 Panduan ini menjelaskan langkah demi langkah untuk melakukan training model CRNN+CTC Aksara Jawa secara instan di Google Colab memanfaatkan akselerasi GPU (gratis).
 
@@ -37,15 +37,15 @@ Kebutuhan pustaka python untuk training:
 ```
 
 ### Sel 4: Buat Dataset Sintetis Javanese
-Gunakan generator bawaan untuk membuat 30.000 sampel latih dan 3.000 sampel validasi (proses ini memakan waktu kurang dari 2 menit di server Google):
+Gunakan generator bawaan untuk membuat dataset besar. Model sekarang memakai input `512x64`, jadi jumlah sampel perlu cukup besar supaya variasi font, panjang baris, dan noise scan terwakili:
 ```bash
-!python data/generate_sequence.py --script jawa --train-samples 30000 --val-samples 3000
+!python data/generate_sequence.py --script jawa --train-samples 100000 --val-samples 5000
 ```
 
 ### Sel 5: Mulai Proses Training dengan GPU
-Jalankan skrip training. Karena menggunakan GPU T4, setiap epoch akan selesai dalam waktu kurang dari 1 menit!
+Jalankan skrip training:
 ```bash
-!python model/train.py --script jawa --epochs 30 --lr 1e-3
+!python model/train.py --script jawa --epochs 45 --lr 5e-4
 ```
 
 ---
