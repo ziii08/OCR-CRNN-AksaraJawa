@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Generate synthetic sequence (line-level) dataset for Javanese and Sundanese CRNN OCR models.
-Renders random text sequences of 3 to 8 characters into 512x64 images.
+Renders mixed short words and full line text into 512x64 images.
 
 Enhanced augmentation for robustness:
 - Text intensity variation (200-255)
@@ -46,6 +46,9 @@ FONTS_MAP = {
     "sunda": [p for p in all_fonts if "sunda" in p.name.lower() or "sundanese" in p.name.lower()]
 }
 
+CANVAS_W = 512
+CANVAS_H = 64
+MAX_LABEL_LEN = 96
 
 
 def elastic_distortion(image: np.ndarray, alpha: float = 8.0, sigma: float = 3.0) -> np.ndarray:
@@ -343,11 +346,18 @@ def generate_samples(
                     ]
                     # Final sandhangan
                     finals = ["cecak", "layar", "wignyan", "panyangga", "pangkon"]
+                    rekan_bases = ["ka", "pa", "da", "ga", "ja", "wa"]
+                    punctuation = [
+                        "pada_lingsa", "pada_lungsi", "adeg_adeg", "pada_pangkat", "tanda_tanya",
+                        "rerenggan_left", "rerenggan_right", "pada_andap", "pada_madya", "pada_luhur",
+                        "pada_windu", "pada_adeg", "piseleh_left", "piseleh_right",
+                        "pada_tirta_tumetes", "pada_isen_isen"
+                    ]
 
                     # Hard negative mining: 30% of samples start with ha/ya/la
                     use_hard_negative = random.random() < 0.30
 
-                    num_words = random.randint(1, 3)
+                    num_words = random.randint(1, 6)
                     for word_idx in range(num_words):
                         word_labels = []
                         if random.random() < 0.1:  # 10% chance to generate digits
@@ -366,7 +376,7 @@ def generate_samples(
                                 if random.random() < 0.5:
                                     word_labels.append(random.choice(["wulu", "suku", "cecak", "layar", "wignyan"]))
                         else:
-                            num_syllables = random.randint(1, 3)
+                            num_syllables = random.randint(1, 4)
                             for syl_idx in range(num_syllables):
                                 # Hard negative: first consonant of first word
                                 if use_hard_negative and word_idx == 0 and syl_idx == 0:
@@ -374,6 +384,8 @@ def generate_samples(
                                 else:
                                     consonant = pick_consonant()
                                 word_labels.append(consonant)
+                                if consonant in rekan_bases and random.random() < 0.12:
+                                    word_labels.append("cecak_telu")
                                 
                                 has_cakra_keret = False
                                 
@@ -400,6 +412,8 @@ def generate_samples(
                                     word_labels.append(f)
                                     if f == "pangkon":
                                         break
+                        if random.random() < 0.12:
+                            word_labels.append(random.choice(punctuation))
                                         
                         chosen_labels.extend(word_labels)
                         word_label_counts.append(len(word_labels))
@@ -420,7 +434,7 @@ def generate_samples(
                     "rarangken_paten"
                 ]
 
-                num_words = random.randint(1, 3)
+                num_words = random.randint(1, 6)
                 for _ in range(num_words):
                     word_labels = []
                     if random.random() < 0.1:  # 10% chance to generate digits
@@ -428,7 +442,7 @@ def generate_samples(
                         for _ in range(num_digits):
                             word_labels.append(random.choice(digits))
                     else:
-                        num_syllables = random.randint(1, 3)
+                        num_syllables = random.randint(1, 4)
                         for _ in range(num_syllables):
                             if random.random() < 0.2:  # 20% chance of independent vowel
                                 word_labels.append(random.choice(swara))
@@ -444,8 +458,8 @@ def generate_samples(
                     word_label_counts.append(len(word_labels))
                     word_texts.append("".join([vocab.label_to_char[lbl] for lbl in word_labels]))
 
-            # Restrict total label length to 24 (expanded from 16 to support longer target sentences and stacked combinations)
-            if len(chosen_labels) <= 24:
+            # Restrict total label length so CTC still has enough time steps.
+            if len(chosen_labels) <= MAX_LABEL_LEN:
                 break
 
         # Join words with space for rendering
@@ -453,8 +467,8 @@ def generate_samples(
         unicode_chars = [vocab.label_to_char[lbl] for lbl in chosen_labels]
 
         # 2. Draw text using PIL
-        canvas_w = 256
-        canvas_h = 64
+        canvas_w = CANVAS_W
+        canvas_h = CANVAS_H
 
         # --- Background noise: random low-intensity background (0-30 range) ---
         bg_intensity = random.randint(0, 30) if split == "train" else 0
@@ -571,14 +585,6 @@ def main() -> None:
     parser.add_argument("--train-samples", type=int, default=1000)
     parser.add_argument("--val-samples", type=int, default=250)
     args = parser.parse_args()
-
-
-    if args.script == "sunda":
-        print("==========================================================================")
-        print(" Pipeline stopped after Aksara Jawa training per user request. ")
-        print(" Please test the Javanese model before proceeding to Sundanese training. ")
-        print("==========================================================================")
-        sys.exit(1)
 
     vocab = ScriptVocab(args.script)
     output_dir = PROJECT_ROOT / "data" / "dataset" / args.script
