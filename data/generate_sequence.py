@@ -45,7 +45,6 @@ EXCLUDED_JAWA_FONT_NAMES = {
     # These fonts render Javanese Unicode as tofu boxes/fallback glyphs or miss
     # required characters such as ꦎ, which pollutes synthetic OCR labels.
     "Adipati_Genk.ttf",
-    "CARAKAN_JAWA.otf",
     "Demak-draft.ttf",
     "GEKA.ttf",
     "Genk-Kobra_Elysanti_rev.ttf",
@@ -59,9 +58,26 @@ EXCLUDED_JAWA_FONT_NAMES = {
     "javabugida_0001.otf",
 }
 
+JAWA_FONT_UNSUPPORTED_LABELS = {
+    # CARAKAN_JAWA renders the rest of the script clearly, but ꦎ falls back.
+    "CARAKAN_JAWA.otf": {"swara_o"},
+}
+
 
 def is_valid_jawa_font(path: Path) -> bool:
     return "sunda" not in path.name.lower() and path.name not in EXCLUDED_JAWA_FONT_NAMES
+
+
+def compatible_font_paths(script: str, font_paths: list[Path], labels: list[str]) -> list[Path]:
+    if script != "jawa":
+        return font_paths
+
+    label_set = set(labels)
+    compatible = [
+        path for path in font_paths
+        if not (JAWA_FONT_UNSUPPORTED_LABELS.get(path.name, set()) & label_set)
+    ]
+    return compatible or font_paths
 
 
 FONTS_MAP = {
@@ -501,7 +517,8 @@ def generate_samples(
         draw = ImageDraw.Draw(pil_img)
 
         # Select random font and size (expanded range: 16-40)
-        font_path = random.choice(font_paths)
+        sample_font_paths = compatible_font_paths(script, font_paths, chosen_labels)
+        font_path = random.choice(sample_font_paths)
         font_size = random.randint(16, 40)
         font = ImageFont.truetype(str(font_path), font_size)
 
