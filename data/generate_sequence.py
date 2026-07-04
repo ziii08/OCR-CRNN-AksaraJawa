@@ -41,8 +41,31 @@ all_fonts = sorted([
     if p.suffix.lower() in {".ttf", ".otf"}
 ])
 
+EXCLUDED_JAWA_FONT_NAMES = {
+    # These fonts render Javanese Unicode as tofu boxes/fallback glyphs or miss
+    # required characters such as ꦎ, which pollutes synthetic OCR labels.
+    "Adipati_Genk.ttf",
+    "CARAKAN_JAWA.otf",
+    "Demak-draft.ttf",
+    "GEKA.ttf",
+    "Genk-Kobra_Elysanti_rev.ttf",
+    "Genk-Kobra_Java_rev.ttf",
+    "Genk-Kobra_Jawa_rev.ttf",
+    "Genk-Kobra_JeJe_Rev.ttf",
+    "Genk-Kobra_ndomblong_Rev.ttf",
+    "Hanacaraka_Normal.ttf",
+    "Java_Genk-Kobra_Rev.ttf",
+    "gerbangpraja.ttf",
+    "javabugida_0001.otf",
+}
+
+
+def is_valid_jawa_font(path: Path) -> bool:
+    return "sunda" not in path.name.lower() and path.name not in EXCLUDED_JAWA_FONT_NAMES
+
+
 FONTS_MAP = {
-    "jawa": [p for p in all_fonts if "sunda" not in p.name.lower()],
+    "jawa": [p for p in all_fonts if is_valid_jawa_font(p)],
     "sunda": [p for p in all_fonts if "sunda" in p.name.lower() or "sundanese" in p.name.lower()]
 }
 
@@ -267,6 +290,8 @@ def generate_samples(
     metadata = []
 
     print(f"Generating {num_samples} samples for {script} ({split}) using {len(font_paths)} fonts ...")
+    if script == "jawa" and EXCLUDED_JAWA_FONT_NAMES:
+        print(f"Excluded {len(EXCLUDED_JAWA_FONT_NAMES)} invalid Javanese fonts from dataset generation.")
 
     for i in range(num_samples):
         # 1. Generate realistic syllable sequences (max length 24)
