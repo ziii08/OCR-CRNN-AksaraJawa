@@ -136,6 +136,15 @@ class ScriptVocab:
         
         self.num_classes = len(self.labels)
         
+    def text_to_labels(self, text: str) -> list[str]:
+        """Labels for every character of `text` the vocab knows, in Unicode order.
+
+        Characters outside the vocab (e.g. spaces for Javanese, which has no
+        space class) are skipped, so the result is exactly what a perfect model
+        could emit for this image.
+        """
+        return [self.char_to_label[ch] for ch in text if ch in self.char_to_label]
+
     def encode_string(self, text_list: list[str]) -> list[int]:
         """Convert a list of labels to a list of integer indices."""
         return [self.label_to_idx[lbl] for lbl in text_list]

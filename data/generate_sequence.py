@@ -299,6 +299,13 @@ def _env_float(name: str, default: float) -> float:
 LIGHT_BG_RATIO = _env_float("LIGHT_BG_RATIO", 0.0)
 
 
+def compose_line(script: str, vocab: ScriptVocab, word_texts: list[str], natural: dict | None) -> str:
+    """Final text to render; labels are always derived from it (vocab.text_to_labels)."""
+    if natural is not None:
+        return natural["unicode"]
+    return " ".join(word_texts)
+
+
 def rotate_image(image: np.ndarray, angle: float) -> np.ndarray:
     """Rotate image by a small angle, filling borders with black."""
     h, w = image.shape[:2]
@@ -396,6 +403,7 @@ def generate_samples(
             word_texts = []
             word_label_counts = []  # track number of labels per word for kerning
             sample_source = sample_profile
+            natural = None
 
             if sample_profile == "natural":
                 natural = random.choice(natural_records)
@@ -593,12 +601,14 @@ def generate_samples(
                     word_label_counts.append(len(word_labels))
                     word_texts.append("".join([vocab.label_to_char[lbl] for lbl in word_labels]))
 
-            # Restrict total label length so CTC still has enough time steps.
-            if len(chosen_labels) <= MAX_LABEL_LEN:
-                break
+            # The rendered text decides the labels.
+            text_to_render = compose_line(script, vocab, word_texts, natural)
+            chosen_labels = vocab.text_to_labels(text_to_render)
+            line_fonts = compatible_font_paths(script, font_paths, chosen_labels)
 
-        # Join words with space for rendering
-        text_to_render = " ".join(word_texts)
+            # Restrict total label length so CTC still has enough time steps.
+            if chosen_labels and len(chosen_labels) <= MAX_LABEL_LEN:
+                break
 
         # 2. Draw text using PIL
         canvas_w = CANVAS_W
@@ -610,8 +620,7 @@ def generate_samples(
         draw = ImageDraw.Draw(pil_img)
 
         # Select random font and size (expanded range: 16-40)
-        sample_font_paths = compatible_font_paths(script, font_paths, chosen_labels)
-        font_path = random.choice(sample_font_paths)
+        font_path = random.choice(line_fonts)
         if sample_profile == "hard_negative" and len(chosen_labels) <= 12:
             font_size = random.randint(28, 42)
         else:
