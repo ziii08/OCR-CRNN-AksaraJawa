@@ -300,6 +300,7 @@ LIGHT_BG_RATIO = _env_float("LIGHT_BG_RATIO", 0.0)
 # Javanese only: share of lines rendered as printed scriptio continua (no word
 # spaces, pasangan across word boundaries), as in real books and NusaAksara.
 CONTINUOUS_RATIO = _env_float("CONTINUOUS_RATIO", 0.75)
+SYNTH_PUNCTUATION = [".", ",", "-", "?", "!", ":"]
 
 
 def _jawa_syllable_starts(text: str) -> list[int]:
@@ -342,10 +343,23 @@ def compose_line(script: str, vocab: ScriptVocab, word_texts: list[str], natural
             if continuous and random.random() < CONTINUOUS_RATIO:
                 return crop_continuous_jawa(continuous)
             return natural["unicode"]
-        return natural["unicode"]
+        raw = natural.get("unicode_raw") or natural["unicode"]
+        kept = "".join(ch for ch in raw if ch in vocab.char_to_label or ch.isspace())
+        return " ".join(kept.split())
     if script == "jawa":
         return ("" if random.random() < CONTINUOUS_RATIO else " ").join(word_texts)
-    return " ".join(word_texts)
+    punctuation = [p for p in SYNTH_PUNCTUATION if p in vocab.char_to_label]
+    words = []
+    for w in word_texts:
+        roll = random.random()
+        if roll < 0.04 and '"' in vocab.char_to_label:
+            w = f'"{w}"'
+        elif roll < 0.07 and "(" in vocab.char_to_label:
+            w = f"({w})"
+        if punctuation and random.random() < 0.12:
+            w += random.choice(punctuation)
+        words.append(w)
+    return " ".join(words)
 
 
 def rotate_image(image: np.ndarray, angle: float) -> np.ndarray:
