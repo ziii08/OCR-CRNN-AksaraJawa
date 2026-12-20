@@ -29,6 +29,7 @@ CLEAN_DATASET="${CLEAN_DATASET:-0}"
 FORCE_REGENERATE="${FORCE_REGENERATE:-0}"
 CLEAR_CACHE="${CLEAR_CACHE:-0}"
 INITIAL_WEIGHTS="${INITIAL_WEIGHTS:-}"
+NATURAL_RATIO="${NATURAL_RATIO:-0.5}"
 
 echo "=========================================================================="
 echo " Starting Javanese Sequence OCR CRNN + CTC Training Pipeline "
@@ -39,6 +40,7 @@ echo "  Val Samples: $VAL_SAMPLES"
 echo "  Epochs: $EPOCHS"
 echo "  Learning Rate: $LR"
 echo "  Resume: $RESUME"
+echo "  Natural Corpus Ratio: $NATURAL_RATIO"
 echo "=========================================================================="
 
 # 1. Optionally clean old dataset
@@ -50,7 +52,11 @@ fi
 # 2. Generate Javanese dataset (100,000 training, 5,000 validation samples)
 if [ "$FORCE_REGENERATE" = "1" ] || [ ! -f "$DATASET_DIR/metadata.json" ]; then
     echo -e "\n[Step 1/3] Generating Javanese sentence images..."
-    $PYTHON "$PROJECT_DIR/data/generate_sequence.py" --script "$SCRIPT" --train-samples "$TRAIN_SAMPLES" --val-samples "$VAL_SAMPLES"
+    $PYTHON "$PROJECT_DIR/data/generate_sequence.py" \
+        --script "$SCRIPT" \
+        --train-samples "$TRAIN_SAMPLES" \
+        --val-samples "$VAL_SAMPLES" \
+        --natural-ratio "$NATURAL_RATIO"
 else
     echo -e "\n[Step 1/3] Reusing existing Javanese dataset at $DATASET_DIR"
     echo "Set FORCE_REGENERATE=1 to rebuild it."

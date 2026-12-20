@@ -88,6 +88,33 @@ FONTS_MAP = {
 CANVAS_W = 512
 CANVAS_H = 64
 MAX_LABEL_LEN = 96
+CORPUS_DIR = PROJECT_ROOT / "data" / "corpus_v2"
+
+def load_natural_corpus(split: str) -> list[dict]:
+    path = CORPUS_DIR / f"{split}.jsonl"
+    if not path.exists():
+        return []
+    records = []
+    with path.open(encoding="utf-8") as handle:
+        for line in handle:
+            if line.strip():
+                records.append(json.loads(line))
+    return records
+
+def font_split(font_paths: list[Path], split: str) -> list[Path]:
+    paths = sorted(font_paths, key=lambda path: path.name.lower())
+    holdout_count = max(1, round(len(paths) * 0.2))
+    if split == "val":
+        return paths[-holdout_count:]
+    return paths[:-holdout_count] or paths
+
+
+def has_visible_text(image: np.ndarray) -> bool:
+    background = float(np.median(image))
+    visible_pixels = np.count_nonzero(
+        np.abs(image.astype(np.float32) - background) > 20.0
+    )
+    return image.std() >= 4.0 and visible_pixels >= 24
 
 
 def elastic_distortion(image: np.ndarray, alpha: float = 8.0, sigma: float = 3.0) -> np.ndarray:
@@ -238,6 +265,24 @@ def add_noise(image: np.ndarray) -> np.ndarray:
     return image
 
 
+def add_light_noise(image: np.ndarray) -> np.ndarray:
+    if random.random() < 0.20:
+        image = cv2.GaussianBlur(image, (3, 3), random.uniform(0.3, 0.8))
+    if random.random() < 0.25:
+        sigma = random.uniform(2.0, 8.0)
+        noise = np.random.normal(0, sigma, image.shape).astype(np.float32)
+        image = np.clip(image.astype(np.float32) + noise, 0, 255).astype(np.uint8)
+    if random.random() < 0.30:
+        contrast = random.uniform(0.85, 1.15)
+        brightness = random.uniform(-8, 8)
+        image = np.clip(
+            image.astype(np.float32) * contrast + brightness,
+            0,
+            255,
+        ).astype(np.uint8)
+    return image
+
+
 def rotate_image(image: np.ndarray, angle: float) -> np.ndarray:
     """Rotate image by a small angle, filling borders with black."""
     h, w = image.shape[:2]
@@ -292,33 +337,62 @@ def generate_samples(
     split: str,
     num_samples: int,
     output_dir: Path,
-    vocab: ScriptVocab
+    vocab: ScriptVocab,
+    natural_ratio: float = 0.5,
 ) -> list[dict]:
+    if not 0.0 <= natural_ratio <= 1.0:
+        raise ValueError("natural_ratio must be between 0.0 and 1.0")
+
     split_dir = output_dir / split
     split_dir.mkdir(parents=True, exist_ok=True)
 
     font_paths = FONTS_MAP[script]
     # Filter out fonts that don't exist
     font_paths = [p for p in font_paths if p.exists()]
+    font_paths = font_split(font_paths, split)
     if not font_paths:
         raise RuntimeError(f"No valid fonts found for script '{script}'")
 
     metadata = []
+    natural_records = load_natural_corpus(split)
+    if natural_ratio > 0.0 and not natural_records:
+        raise RuntimeError(
+            f"Natural corpus is missing for split '{split}' at {CORPUS_DIR}"
+        )
 
     print(f"Generating {num_samples} samples for {script} ({split}) using {len(font_paths)} fonts ...")
+    print(f"Natural corpus records: {len(natural_records)} (ratio={natural_ratio:.0%})")
     if script == "jawa" and EXCLUDED_JAWA_FONT_NAMES:
         print(f"Excluded {len(EXCLUDED_JAWA_FONT_NAMES)} invalid Javanese fonts from dataset generation.")
 
     for i in range(num_samples):
+        profile_roll = random.random()
+        if profile_roll < natural_ratio:
+            sample_profile = "natural"
+        elif profile_roll < natural_ratio + (1.0 - natural_ratio) / 2.0:
+            sample_profile = "hard_negative"
+        else:
+            sample_profile = "camera_simulated"
+
         # 1. Generate realistic syllable sequences (max length 24)
         while True:
             chosen_labels = []
             word_texts = []
             word_label_counts = []  # track number of labels per word for kerning
+            sample_source = sample_profile
 
-            if script == "jawa":
-                # 35% chance to render a targeted Javanese sentence for exact-match accuracy
-                if random.random() < 0.35:
+            if sample_profile == "natural":
+                natural = random.choice(natural_records)
+                chosen_labels = list(natural["labels"])
+                word_texts = natural["unicode"].split()
+                word_label_counts = [
+                    sum(1 for char in word if char in vocab.char_to_label)
+                    for word in word_texts
+                ]
+                sample_source = natural.get("source", "natural")
+            elif script == "jawa":
+                # Keep a small targeted slice; natural corpus is the primary language source.
+                if sample_profile != "hard_negative" and random.random() < 0.10:
                     TARGET_SENTENCES = [
                         "ꦈꦫꦶꦥ꧀ ꦆꦏꦸ ꦩꦸꦁ ꦱꦮꦁ ꦱꦶꦤꦮꦁ꧉",
                         "ꦈꦫꦶꦥ꧀ ꦆꦏꦸ ꦈꦫꦸꦥ꧀꧈",
@@ -395,17 +469,21 @@ def generate_samples(
                         "pada_tirta_tumetes", "pada_isen_isen"
                     ]
 
-                    # Hard negative mining: 30% of samples start with ha/ya/la
-                    use_hard_negative = random.random() < 0.30
+                    # Hard-negative samples force confusing consonants at the start.
+                    use_hard_negative = (
+                        sample_profile == "hard_negative"
+                        or random.random() < 0.15
+                    )
 
                     num_words = random.randint(1, 6)
                     for word_idx in range(num_words):
                         word_labels = []
-                        if random.random() < 0.1:  # 10% chance to generate digits
+                        force_hard_start = use_hard_negative and word_idx == 0
+                        if not force_hard_start and random.random() < 0.1:
                             num_digits = random.randint(1, 3)
                             for _ in range(num_digits):
                                 word_labels.append(random.choice(digits))
-                        elif random.random() < 0.15:  # 15% chance to start word with a Swara vowel
+                        elif not force_hard_start and random.random() < 0.15:
                             word_labels.append(random.choice([
                                 "swara_a", "swara_i", "swara_u", "swara_e", "swara_o",
                                 "swara_i_mahaprana", "swara_i_dirga", "pa_cerek", "nga_lelet", 
@@ -505,7 +583,6 @@ def generate_samples(
 
         # Join words with space for rendering
         text_to_render = " ".join(word_texts)
-        unicode_chars = [vocab.label_to_char[lbl] for lbl in chosen_labels]
 
         # 2. Draw text using PIL
         canvas_w = CANVAS_W
@@ -519,7 +596,10 @@ def generate_samples(
         # Select random font and size (expanded range: 16-40)
         sample_font_paths = compatible_font_paths(script, font_paths, chosen_labels)
         font_path = random.choice(sample_font_paths)
-        font_size = random.randint(16, 40)
+        if sample_profile == "hard_negative" and len(chosen_labels) <= 12:
+            font_size = random.randint(28, 42)
+        else:
+            font_size = random.randint(16, 40)
         font = ImageFont.truetype(str(font_path), font_size)
 
         # --- Text intensity variation: random white intensity (200-255) ---
@@ -599,13 +679,26 @@ def generate_samples(
 
         # Convert to numpy array for CV2 processing
         img_np = np.array(pil_img)
+        clean_img_np = img_np.copy()
 
         # 3. Add rotations and noise
         if split == "train":
-            if random.random() < 0.6:
-                angle = random.uniform(-3.5, 3.5)
-                img_np = rotate_image(img_np, angle)
-            img_np = add_noise(img_np)
+            if sample_profile == "camera_simulated":
+                if random.random() < 0.8:
+                    angle = random.uniform(-4.0, 4.0)
+                    img_np = rotate_image(img_np, angle)
+                img_np = add_noise(img_np)
+            else:
+                if random.random() < 0.35:
+                    angle = random.uniform(-2.0, 2.0)
+                    img_np = rotate_image(img_np, angle)
+                img_np = add_light_noise(img_np)
+        augmentation_fallback = not has_visible_text(img_np)
+        if augmentation_fallback:
+            img_np = clean_img_np
+        light_background = random.random() < (0.75 if split == "train" else 0.8)
+        if light_background:
+            img_np = 255 - img_np
 
         # Save image file
         filename = f"{split}_{i:05d}.png"
@@ -616,7 +709,12 @@ def generate_samples(
         metadata.append({
             "filename": f"{split}/{filename}",
             "labels": chosen_labels,
-            "text": "".join(unicode_chars)
+            "text": text_to_render,
+            "source": sample_source,
+            "font": font_path.name,
+            "light_background": light_background,
+            "augmentation_fallback": augmentation_fallback,
+            "profile": sample_profile,
         })
 
     return metadata
@@ -626,14 +724,21 @@ def main() -> None:
     parser.add_argument("--script", type=str, required=True, choices=["jawa", "sunda"])
     parser.add_argument("--train-samples", type=int, default=1000)
     parser.add_argument("--val-samples", type=int, default=250)
+    parser.add_argument("--natural-ratio", type=float, default=0.5)
     args = parser.parse_args()
 
     vocab = ScriptVocab(args.script)
     output_dir = PROJECT_ROOT / "data" / "dataset" / args.script
 
     # Generate splits
-    train_meta = generate_samples(args.script, "train", args.train_samples, output_dir, vocab)
-    val_meta = generate_samples(args.script, "val", args.val_samples, output_dir, vocab)
+    train_meta = generate_samples(
+        args.script, "train", args.train_samples, output_dir, vocab,
+        natural_ratio=args.natural_ratio,
+    )
+    val_meta = generate_samples(
+        args.script, "val", args.val_samples, output_dir, vocab,
+        natural_ratio=args.natural_ratio,
+    )
 
     # Save combined metadata
     combined_meta = {

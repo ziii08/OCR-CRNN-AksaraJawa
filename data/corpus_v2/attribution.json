@@ -1,0 +1,15 @@
+{
+  "dataset": "NusaX",
+  "source": "https://github.com/IndoNLP/nusax.git",
+  "license": "CC BY-SA 4.0",
+  "transformation": "Normalized, segmented, and transliterated for OCR line synthesis.",
+  "raw_records": 2000,
+  "cleaned_records": 2858,
+  "accepted_records": 2845,
+  "rejected_records": 13,
+  "splits": {
+    "train": 2452,
+    "val": 206,
+    "test": 187
+  }
+}
