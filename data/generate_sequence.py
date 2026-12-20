@@ -30,7 +30,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, features
 from fontTools.ttLib import TTFont
 from scipy.ndimage import map_coordinates, gaussian_filter
 
@@ -574,6 +574,15 @@ def generate_samples(
 ) -> list[dict]:
     if not 0.0 <= natural_ratio <= 1.0:
         raise ValueError("natural_ratio must be between 0.0 and 1.0")
+    if not features.check("raqm"):
+        # Without Raqm, Pillow lays glyphs out left to right with no shaping:
+        # pasangan are not stacked and sandhangan land beside (not above/below)
+        # their base letter, so images silently stop matching their labels.
+        raise RuntimeError(
+            "Pillow was built without Raqm (libraqm + FriBiDi + HarfBuzz); "
+            "Javanese/Sundanese text cannot be shaped. Install a Pillow wheel with "
+            "Raqm support or the system libraries before generating data."
+        )
 
     split_dir = output_dir / split
     split_dir.mkdir(parents=True, exist_ok=True)
