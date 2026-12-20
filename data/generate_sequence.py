@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import random
 import sys
 from pathlib import Path
@@ -281,6 +282,21 @@ def add_light_noise(image: np.ndarray) -> np.ndarray:
             255,
         ).astype(np.uint8)
     return image
+
+
+# ---------------------------------------------------------------------------
+# V2.1 data fixes. Keep this block identical in OCR-CRNN-AksaraJawa and
+# OCR-CRNN-AksaraSunda (the two repos are copy-paste twins).
+# Tunable through environment variables, so run_all.sh / Kaggle can override.
+# ---------------------------------------------------------------------------
+def _env_float(name: str, default: float) -> float:
+    return float(os.environ.get(name, default))
+
+
+# Inference (OCR-AksaraTest ocr_service.dart and inference/predict.py) always
+# normalizes to white ink on black. V2 used to invert ~75% of samples to dark ink
+# on light, which the model would never see at inference time.
+LIGHT_BG_RATIO = _env_float("LIGHT_BG_RATIO", 0.0)
 
 
 def rotate_image(image: np.ndarray, angle: float) -> np.ndarray:
@@ -696,7 +712,8 @@ def generate_samples(
         augmentation_fallback = not has_visible_text(img_np)
         if augmentation_fallback:
             img_np = clean_img_np
-        light_background = random.random() < (0.75 if split == "train" else 0.8)
+        # Polarity must match inference (white ink on black); see LIGHT_BG_RATIO.
+        light_background = random.random() < LIGHT_BG_RATIO
         if light_background:
             img_np = 255 - img_np
 
