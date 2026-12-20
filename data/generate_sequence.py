@@ -24,11 +24,14 @@ import json
 import os
 import random
 import sys
+import unicodedata
+from functools import lru_cache
 from pathlib import Path
 
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
+from fontTools.ttLib import TTFont
 from scipy.ndimage import map_coordinates, gaussian_filter
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -301,6 +304,88 @@ LIGHT_BG_RATIO = _env_float("LIGHT_BG_RATIO", 0.0)
 # spaces, pasangan across word boundaries), as in real books and NusaAksara.
 CONTINUOUS_RATIO = _env_float("CONTINUOUS_RATIO", 0.75)
 SYNTH_PUNCTUATION = [".", ",", "-", "?", "!", ":"]
+
+
+@lru_cache(maxsize=None)
+def font_codepoints(path_str: str) -> frozenset[int]:
+    try:
+        font = TTFont(path_str, lazy=True, fontNumber=0)
+        codepoints: set[int] = set()
+        for table in font["cmap"].tables:
+            codepoints.update(table.cmap.keys())
+        return frozenset(codepoints)
+    except Exception:
+        return frozenset()
+
+
+@lru_cache(maxsize=None)
+def _ink(path_str: str, text: str) -> tuple[int, tuple | None]:
+    """Ink pixel count and bbox of `text` rendered at 48px (Raqm shaping)."""
+    font = ImageFont.truetype(path_str, 48)
+    img = Image.new("L", (520, 240), 0)
+    ImageDraw.Draw(img).text((60, 60), text, fill=255, font=font)
+    return int(np.count_nonzero(np.asarray(img))), img.getbbox()
+
+
+@lru_cache(maxsize=None)
+def font_draws(path_str: str, ch: str) -> bool:
+    """True if the font visibly draws `ch`. Marks are tested attached to a base
+    letter (some fonts draw cecak only on a base); ARDemakbeta, for example,
+    has a cmap entry for panyangga but draws nothing for it."""
+    if unicodedata.category(ch) in ("Mn", "Mc"):
+        base = "\uA98F" if 0xA980 <= ord(ch) <= 0xA9DF else "\u1B8A"
+        return _ink(path_str, base + ch)[0] > _ink(path_str, base)[0] + 8
+    return _ink(path_str, ch)[0] > 8
+
+
+@lru_cache(maxsize=None)
+def font_stacks_pasangan(path_str: str) -> bool:
+    """True if pangkon + consonant is shaped as a pasangan stacked under the base.
+
+    Basa_-_Jan, TuladhaJejeg_gr and nyk Ngayogyan New Italic draw a visible
+    pangkon and a full second letter side by side (width ratio 2.7-3.1 vs <=1.5
+    for shaping fonts), which would teach the model wrong pasangan shapes.
+    """
+    _, single = _ink(path_str, "\uA9A4")               # ꦤ
+    _, pair = _ink(path_str, "\uA9A4\uA9C0\uA9A0")     # ꦤ꧀ꦠ
+    if not single or not pair:
+        return False
+    sw, sh = single[2] - single[0], single[3] - single[1]
+    pw, ph = pair[2] - pair[0], pair[3] - pair[1]
+    return pw < 2.0 * sw and ph > 1.5 * sh
+
+
+def has_jawa_pasangan(text: str) -> bool:
+    return any(
+        a == "\uA9C0" and 0xA984 <= ord(b) <= 0xA9B2
+        for a, b in zip(text, text[1:])
+    )
+
+
+def fonts_covering(text: str, font_paths: list[Path]) -> list[Path]:
+    """Fonts that render every visible character of `text` as the label says:
+    present in the cmap (no tofu), visibly drawn, and pasangan stacked."""
+    needed = {
+        ch for ch in text
+        if not ch.isspace() and unicodedata.category(ch)[0] != "C"
+    }
+    needs_pasangan = has_jawa_pasangan(text)
+    covering = []
+    for path in font_paths:
+        path_str = str(path)
+        if not {ord(ch) for ch in needed} <= font_codepoints(path_str):
+            continue
+        if not all(font_draws(path_str, ch) for ch in needed):
+            continue
+        if needs_pasangan and not font_stacks_pasangan(path_str):
+            continue
+        covering.append(path)
+    return covering
+
+
+def strip_latin_punctuation(text: str) -> str:
+    kept = "".join(ch for ch in text if ch.isspace() or ord(ch) >= 0x0900)
+    return " ".join(kept.split())
 
 
 def _jawa_syllable_starts(text: str) -> list[int]:
@@ -657,10 +742,16 @@ def generate_samples(
                     word_label_counts.append(len(word_labels))
                     word_texts.append("".join([vocab.label_to_char[lbl] for lbl in word_labels]))
 
-            # The rendered text decides the labels.
+            # Render text decides the labels (spaces/punctuation for Sunda, scriptio
+            # continua for Jawa), and only fonts that have every glyph are used.
             text_to_render = compose_line(script, vocab, word_texts, natural)
+            base_fonts = compatible_font_paths(script, font_paths, vocab.text_to_labels(text_to_render))
+            line_fonts = fonts_covering(text_to_render, base_fonts)
+            if not line_fonts:
+                # Usually Latin punctuation missing from a script-only font.
+                text_to_render = strip_latin_punctuation(text_to_render)
+                line_fonts = fonts_covering(text_to_render, base_fonts) or base_fonts
             chosen_labels = vocab.text_to_labels(text_to_render)
-            line_fonts = compatible_font_paths(script, font_paths, chosen_labels)
 
             # Restrict total label length so CTC still has enough time steps.
             if chosen_labels and len(chosen_labels) <= MAX_LABEL_LEN:
