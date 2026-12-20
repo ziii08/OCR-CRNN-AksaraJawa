@@ -297,12 +297,54 @@ def _env_float(name: str, default: float) -> float:
 # normalizes to white ink on black. V2 used to invert ~75% of samples to dark ink
 # on light, which the model would never see at inference time.
 LIGHT_BG_RATIO = _env_float("LIGHT_BG_RATIO", 0.0)
+# Javanese only: share of lines rendered as printed scriptio continua (no word
+# spaces, pasangan across word boundaries), as in real books and NusaAksara.
+CONTINUOUS_RATIO = _env_float("CONTINUOUS_RATIO", 0.75)
+
+
+def _jawa_syllable_starts(text: str) -> list[int]:
+    """Indices where a Javanese cluster starts: a base letter not stacked as a
+    pasangan (i.e. not preceded by pangkon U+A9C0), or a pada/punctuation mark."""
+    starts = []
+    for i, ch in enumerate(text):
+        code = ord(ch)
+        is_base = 0xA984 <= code <= 0xA9B2 or 0xA9D0 <= code <= 0xA9D9
+        is_pada = 0xA9C1 <= code <= 0xA9CF
+        if (is_base and (i == 0 or text[i - 1] != "\uA9C0")) or is_pada:
+            starts.append(i)
+    return starts
+
+
+def crop_continuous_jawa(text: str, min_len: int = 10, max_len: int = 40) -> str:
+    """Random window of a no-space line, cut on cluster boundaries.
+
+    The app splits long lines into chunks before recognition, so the model never
+    sees a 70-character continuous line squeezed into 512px (glyphs ~10px high).
+    """
+    if len(text) <= max_len:
+        return text
+    starts = _jawa_syllable_starts(text)
+    if len(starts) < 3:
+        return text
+    target = random.randint(min_len, max_len)
+    begin_choices = [s for s in starts if s <= len(text) - min_len] or starts[:1]
+    begin = random.choice(begin_choices)
+    ends = [s for s in starts if s > begin and s - begin <= target]
+    end = ends[-1] if ends else len(text)
+    return text[begin:end]
 
 
 def compose_line(script: str, vocab: ScriptVocab, word_texts: list[str], natural: dict | None) -> str:
     """Final text to render; labels are always derived from it (vocab.text_to_labels)."""
     if natural is not None:
+        if script == "jawa":
+            continuous = natural.get("unicode_continuous")
+            if continuous and random.random() < CONTINUOUS_RATIO:
+                return crop_continuous_jawa(continuous)
+            return natural["unicode"]
         return natural["unicode"]
+    if script == "jawa":
+        return ("" if random.random() < CONTINUOUS_RATIO else " ").join(word_texts)
     return " ".join(word_texts)
 
 
