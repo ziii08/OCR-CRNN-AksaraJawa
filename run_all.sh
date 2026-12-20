@@ -33,6 +33,7 @@ NATURAL_RATIO="${NATURAL_RATIO:-0.5}"
 # V2.1 data knobs, read by data/generate_sequence.py from the environment.
 export LIGHT_BG_RATIO="${LIGHT_BG_RATIO:-0.0}"            # inference is always white-on-black
 export CONTINUOUS_RATIO="${CONTINUOUS_RATIO:-0.75}"        # Jawa: share of no-space (printed) lines
+export INFERENCE_LIKE_RATIO="${INFERENCE_LIKE_RATIO:-0.35}" # share passed through app-style preprocess
 
 echo "=========================================================================="
 echo " Starting Javanese Sequence OCR CRNN + CTC Training Pipeline "
@@ -46,6 +47,7 @@ echo "  Resume: $RESUME"
 echo "  Natural Corpus Ratio: $NATURAL_RATIO"
 echo "  Light Background Ratio: $LIGHT_BG_RATIO"
 echo "  Continuous (no-space) Ratio: $CONTINUOUS_RATIO"
+echo "  Inference-like Ratio: $INFERENCE_LIKE_RATIO"
 echo "=========================================================================="
 
 # 1. Optionally clean old dataset

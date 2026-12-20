@@ -303,6 +303,9 @@ LIGHT_BG_RATIO = _env_float("LIGHT_BG_RATIO", 0.0)
 # Javanese only: share of lines rendered as printed scriptio continua (no word
 # spaces, pasangan across word boundaries), as in real books and NusaAksara.
 CONTINUOUS_RATIO = _env_float("CONTINUOUS_RATIO", 0.75)
+# Share of samples passed through the same Otsu + ink-crop + fit-to-canvas the app
+# applies before invoking the model, so train and inference see the same scale.
+INFERENCE_LIKE_RATIO = _env_float("INFERENCE_LIKE_RATIO", 0.35)
 SYNTH_PUNCTUATION = [".", ",", "-", "?", "!", ":"]
 
 
@@ -445,6 +448,71 @@ def compose_line(script: str, vocab: ScriptVocab, word_texts: list[str], natural
             w += random.choice(punctuation)
         words.append(w)
     return " ".join(words)
+
+
+def motion_blur(image: np.ndarray) -> np.ndarray:
+    k = random.choice([3, 5, 7, 9])
+    kernel = np.zeros((k, k), dtype=np.float32)
+    kernel[k // 2, :] = 1.0
+    rot = cv2.getRotationMatrix2D((k / 2 - 0.5, k / 2 - 0.5), random.uniform(0, 180), 1.0)
+    kernel = cv2.warpAffine(kernel, rot, (k, k))
+    kernel /= max(kernel.sum(), 1e-6)
+    return cv2.filter2D(image, -1, kernel)
+
+
+def jpeg_artifacts(image: np.ndarray) -> np.ndarray:
+    ok, encoded = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, random.randint(15, 60)])
+    return cv2.imdecode(encoded, cv2.IMREAD_GRAYSCALE) if ok else image
+
+
+def low_resolution(image: np.ndarray) -> np.ndarray:
+    h, w = image.shape
+    scale = random.uniform(1.5, 3.5)
+    small = cv2.resize(
+        image, (max(32, int(w / scale)), max(8, int(h / scale))),
+        interpolation=random.choice([cv2.INTER_AREA, cv2.INTER_NEAREST]),
+    )
+    return cv2.resize(small, (w, h), interpolation=random.choice([cv2.INTER_LINEAR, cv2.INTER_CUBIC]))
+
+
+def degrade_camera(image: np.ndarray) -> np.ndarray:
+    """Phone-photo degradations on top of add_noise (camera_simulated profile)."""
+    if random.random() < 0.25:
+        image = motion_blur(image)
+    if random.random() < 0.20:
+        image = low_resolution(image)
+    if random.random() < 0.30:
+        image = jpeg_artifacts(image)
+    return image
+
+
+def inference_like_preprocess(image: np.ndarray) -> np.ndarray:
+    """Mirror the app's line preprocessing (ocr_service.dart _preprocessLineImage).
+
+    Input/output: white ink on dark background, CANVAS_H x CANVAS_W. Otsu separates
+    ink, then either a hard mask (Python harness) or the Dart soft stretch is kept;
+    the ink bbox (+4px) is scaled to fit (H-12) x (W-20) and centered on black.
+    """
+    otsu, binary = cv2.threshold(image, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    if random.random() < 0.5:
+        ink = binary
+    else:
+        stretched = (image.astype(np.int32) - int(otsu)) * 255 // (255 - int(otsu) + 1)
+        ink = np.where(image >= otsu, np.clip(stretched, 0, 255), 0).astype(np.uint8)
+    coords = np.argwhere(ink > 15)
+    if coords.size == 0:
+        return image
+    (y0, x0), (y1, x1) = coords.min(axis=0), coords.max(axis=0)
+    pad = 4
+    crop = ink[max(0, y0 - pad): y1 + pad + 1, max(0, x0 - pad): x1 + pad + 1]
+    ch, cw = crop.shape
+    scale = min((CANVAS_H - 12) / ch, (CANVAS_W - 20) / cw)
+    nw, nh = max(1, int(cw * scale)), max(1, int(ch * scale))
+    resized = cv2.resize(crop, (nw, nh), interpolation=cv2.INTER_AREA)
+    canvas = np.zeros((CANVAS_H, CANVAS_W), dtype=np.uint8)
+    x, y = (CANVAS_W - nw) // 2, (CANVAS_H - nh) // 2
+    canvas[y: y + nh, x: x + nw] = resized
+    return canvas
 
 
 def rotate_image(image: np.ndarray, angle: float) -> np.ndarray:
@@ -869,11 +937,16 @@ def generate_samples(
                     angle = random.uniform(-2.0, 2.0)
                     img_np = rotate_image(img_np, angle)
                 img_np = add_light_noise(img_np)
+        if split == "train" and sample_profile == "camera_simulated":
+            img_np = degrade_camera(img_np)
         augmentation_fallback = not has_visible_text(img_np)
         if augmentation_fallback:
             img_np = clean_img_np
+        inference_like = random.random() < INFERENCE_LIKE_RATIO
+        if inference_like:
+            img_np = inference_like_preprocess(img_np)
         # Polarity must match inference (white ink on black); see LIGHT_BG_RATIO.
-        light_background = random.random() < LIGHT_BG_RATIO
+        light_background = (not inference_like) and random.random() < LIGHT_BG_RATIO
         if light_background:
             img_np = 255 - img_np
 
@@ -892,6 +965,7 @@ def generate_samples(
             "light_background": light_background,
             "augmentation_fallback": augmentation_fallback,
             "profile": sample_profile,
+            "inference_like": inference_like,
         })
 
     return metadata
