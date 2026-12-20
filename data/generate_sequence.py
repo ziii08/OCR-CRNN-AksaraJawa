@@ -606,10 +606,12 @@ def generate_samples(
                         "tha_murda", "dha_murda", "na_murda", "ta_murda",
                         "da_mahaprana", "pa_murda", "ba_murda", "ra_agung", "sa_murda", "sa_mahaprana"
                     ]
-                    # 60% chance basic, 40% chance murda (to boost rare class learning)
+                    # 88% basic, 12% murda/mahaprana. Several murda forms are near
+                    # copies of common letters (ꦣ vs ꦝ, ꦜ vs ꦛ); the old 40% boost
+                    # made the model read real ꦝ as ꦣ (NusaAksara: 106 of 225).
                     consonants = basic_consonants + murda_consonants  # keep combined for random.choice
                     def pick_consonant():
-                        if random.random() < 0.40:
+                        if random.random() < 0.12:
                             return random.choice(murda_consonants)
                         return random.choice(basic_consonants)
                     hard_negative_consonants = ["ha", "ya", "la", "na", "ka", "da", "ba", "nya"]
@@ -692,7 +694,9 @@ def generate_samples(
                                 
                                 # 3. 30% chance for final sandhangan
                                 if random.random() < 0.30:
-                                    f = random.choice(finals)
+                                    # Panyangga looks like cecak but is rare in real text
+                                    # (cecak was read as panyangga 105 times in NusaAksara).
+                                    f = random.choices(finals, weights=[30, 20, 20, 5, 25])[0]
                                     word_labels.append(f)
                                     if f == "pangkon":
                                         break
