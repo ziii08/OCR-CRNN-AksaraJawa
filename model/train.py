@@ -174,6 +174,19 @@ def make_dataset(
     dataset = dataset.batch(BATCH_SIZE).prefetch(tf.data.AUTOTUNE)
     return dataset
 
+
+def load_weights_tolerant(model, path: Path) -> None:
+    """Load weights; if the vocab size changed (e.g. Sunda gained space/punctuation
+    classes) keep every matching layer and re-initialise only the mismatched ones,
+    so an old checkpoint can still warm-start the CNN/BiLSTM."""
+    try:
+        model.load_weights(str(path))
+    except ValueError as exc:
+        print(f"  Full load failed ({exc}).")
+        print("  Loading matching layers only; mismatched layers (output) stay freshly initialised.")
+        model.load_weights(str(path), skip_mismatch=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train sequence CRNN model")
     parser.add_argument("--script", type=str, required=True, choices=["jawa", "sunda"])
@@ -220,13 +233,13 @@ def main() -> None:
     initial_weights_path = Path(args.initial_weights) if args.initial_weights else None
     if initial_weights_path and initial_weights_path.exists():
         print(f"\nLoading initial weights from {initial_weights_path} ...")
-        training_model.load_weights(str(initial_weights_path))
+        load_weights_tolerant(training_model, initial_weights_path)
     elif args.resume and latest_checkpoint_path.exists():
         print(f"\nResuming latest checkpoint weights from {latest_checkpoint_path} ...")
-        training_model.load_weights(str(latest_checkpoint_path))
+        load_weights_tolerant(training_model, latest_checkpoint_path)
     elif args.resume and best_checkpoint_path.exists():
         print(f"\nResuming best checkpoint weights from {best_checkpoint_path} ...")
-        training_model.load_weights(str(best_checkpoint_path))
+        load_weights_tolerant(training_model, best_checkpoint_path)
     elif best_checkpoint_path.exists():
         print(f"\nCheckpoint exists but --resume was not passed: {best_checkpoint_path}")
     
