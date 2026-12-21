@@ -306,6 +306,8 @@ CONTINUOUS_RATIO = _env_float("CONTINUOUS_RATIO", 0.75)
 # Share of samples passed through the same Otsu + ink-crop + fit-to-canvas the app
 # applies before invoking the model, so train and inference see the same scale.
 INFERENCE_LIKE_RATIO = _env_float("INFERENCE_LIKE_RATIO", 0.35)
+# Share of corpus lines whose spelling is varied before rendering (V2.3); 0 disables.
+SPELLING_VARIATION_RATIO = _env_float("SPELLING_VARIATION_RATIO", 1.0)
 SYNTH_PUNCTUATION = [".", ",", "-", "?", "!", ":"]
 
 
@@ -423,17 +425,72 @@ def crop_continuous_jawa(text: str, min_len: int = 10, max_len: int = 40) -> str
     return text[begin:end]
 
 
+_JAWA_MURDA = {
+    "\uA98F": "\uA991", "\uA992": "\uA993", "\uA9A0": "\uA9A1", "\uA9A4": "\uA99F",
+    "\uA9A5": "\uA9A6", "\uA9A7": "\uA9A8", "\uA9B1": "\uA9AF",
+}
+
+
+def _vary_jawa_spelling(text: str) -> str:
+    use_murda = random.random() < 0.20
+    out: list[str] = []
+    for i, ch in enumerate(text):
+        stacked = bool(out) and out[-1] == "\uA9C0"  # pasangan of the previous letter
+        if ch == "\uA9BA" and text[i + 1:i + 2] != "\uA9B4" and random.random() < 0.5:
+            # taling -> pepet, with the spellings that replace ra/la/cakra + pepet
+            before = out[-1] if out else ""
+            base_is_stacked = len(out) > 1 and out[-2] == "\uA9C0"
+            if before == "\uA9BF":
+                out[-1] = "\uA9BD"  # cakra + pepet -> cakra keret
+            elif before == "\uA9AB" and not base_is_stacked:
+                out[-1] = "\uA989"  # pa cerek
+            elif before == "\uA9AD" and not base_is_stacked:
+                out[-1] = "\uA98A"  # nga lelet
+            else:
+                out.append("\uA9BC")
+            continue
+        if ch == "\uA9A2" and random.random() < 0.30:
+            ch = "\uA99D"  # da -> dda
+        elif ch == "\uA9A0" and random.random() < 0.04:
+            ch = "\uA99B"  # ta -> tta
+        elif use_murda and not stacked and ch in _JAWA_MURDA and random.random() < 0.20:
+            ch = _JAWA_MURDA[ch]
+        out.append(ch)
+    return "".join(out)
+
+
+def _vary_sunda_spelling(text: str) -> str:
+    swaps = {"\u1BA8": ("\u1BA6", 0.5), "\u1B88": ("\u1B86", 0.6)}  # e -> é (sign, letter)
+    return "".join(
+        swaps[ch][0] if ch in swaps and random.random() < swaps[ch][1] else ch
+        for ch in text
+    )
+
+
+def vary_spelling(script: str, text: str) -> str:
+    """Swap letters the corpus can never contain into a corpus line.
+
+    NusaX is plain Latin: it writes é/ê/e alike and has no dh/th or murda, so the
+    transliterated text has zero pepet, ꦝ, ꦉ, ꦊ, ꦽ and murda (Jawa) and zero ᮦ/ᮆ
+    (Sunda), although they are common in print. OCR needs the shapes, not correct
+    spelling; labels are derived from the returned text.
+    """
+    if random.random() >= SPELLING_VARIATION_RATIO:
+        return text
+    return _vary_jawa_spelling(text) if script == "jawa" else _vary_sunda_spelling(text)
+
+
 def compose_line(script: str, vocab: ScriptVocab, word_texts: list[str], natural: dict | None) -> str:
     """Final text to render; labels are always derived from it (vocab.text_to_labels)."""
     if natural is not None:
         if script == "jawa":
             continuous = natural.get("unicode_continuous")
             if continuous and random.random() < CONTINUOUS_RATIO:
-                return crop_continuous_jawa(continuous)
-            return natural["unicode"]
+                return vary_spelling(script, crop_continuous_jawa(continuous))
+            return vary_spelling(script, natural["unicode"])
         raw = natural.get("unicode_raw") or natural["unicode"]
         kept = "".join(ch for ch in raw if ch in vocab.char_to_label or ch.isspace())
-        return " ".join(kept.split())
+        return vary_spelling(script, " ".join(kept.split()))
     if script == "jawa":
         return ("" if random.random() < CONTINUOUS_RATIO else " ").join(word_texts)
     punctuation = [p for p in SYNTH_PUNCTUATION if p in vocab.char_to_label]
