@@ -360,6 +360,85 @@ def font_stacks_pasangan(path_str: str) -> bool:
     return pw < 2.0 * sw and ph > 1.5 * sh
 
 
+def _ink_mask(path_str: str, text: str) -> np.ndarray:
+    """Boolean ink image of `text` at 56px, cropped horizontally to its ink."""
+    font = ImageFont.truetype(path_str, 56)
+    img = Image.new("L", (1000, 260), 0)
+    ImageDraw.Draw(img).text((100, 80), text, fill=255, font=font)
+    ink = np.asarray(img) > 128
+    cols = np.nonzero(ink.any(axis=0))[0]
+    return ink[:, cols[0]:cols[-1] + 1] if len(cols) else ink[:, :0]
+
+
+def _similar(a: np.ndarray, b: np.ndarray) -> float:
+    """Best IoU of two equally sized ink masks over a small horizontal shift."""
+    best = 0.0
+    for shift in range(-3, 4):
+        moved = np.roll(b, shift, axis=1)
+        best = max(best, (a & moved).sum() / max(1, (a | moved).sum()))
+    return float(best)
+
+
+@lru_cache(maxsize=None)
+def font_places_prebase(path_str: str, before: str, cluster: str, mark: str) -> bool:
+    """True if `mark` (taling, panaelaeng) is drawn between `before` and `cluster`.
+
+    Broken fonts draw it after its letter, or in front of the whole word, so the
+    image no longer matches the label order.
+    """
+    left, right = _ink_mask(path_str, before), _ink_mask(path_str, cluster)
+    whole = _ink_mask(path_str, before + cluster + mark)
+    if not left.shape[1] or not right.shape[1] or whole.shape[1] <= max(left.shape[1], right.shape[1]):
+        return False
+    lw, rw = max(4, int(left.shape[1] * 0.85)), max(4, int(right.shape[1] * 0.85))
+    return (_similar(left[:, :lw], whole[:, :lw]) > 0.7
+            and _similar(right[:, -rw:], whole[:, -rw:]) > 0.7)
+
+
+@lru_cache(maxsize=None)
+def font_places_above(path_str: str, base: str, mark: str) -> bool:
+    """True if a mark on the second of two letters is drawn over the second one."""
+    font = ImageFont.truetype(path_str, 56)
+
+    def render(text: str) -> np.ndarray:
+        img = Image.new("L", (600, 260), 0)
+        ImageDraw.Draw(img).text((100, 80), text, fill=255, font=font)
+        return np.asarray(img) > 128
+
+    plain = render(base * 2)
+    cols = np.nonzero(plain.any(axis=0))[0]
+    extra = np.nonzero(render(base * 2 + mark) & ~plain)[1]
+    return bool(len(cols) and len(extra) and extra.mean() > (cols[0] + cols[-1]) / 2)
+
+
+@lru_cache(maxsize=None)
+def font_wraps_cakra(path_str: str) -> bool:
+    """False if cakra is drawn as a separate stroke after its letter."""
+    base, joined = _ink_mask(path_str, "\uA9A4"), _ink_mask(path_str, "\uA9A4\uA9BF")
+    width = base.shape[1]
+    return not (joined.shape[1] > width and _similar(base, joined[:, :width]) > 0.9)
+
+
+def font_places_marks(path_str: str, text: str) -> bool:
+    """True if every sandhangan in `text` lands where the label order says."""
+    chars = set(text)
+    if chars & {"\uA9BA", "\uA9BB"} and not font_places_prebase(path_str, "\uA9B2", "\uA98F", "\uA9BA"):
+        return False
+    if chars & set("\uA9B6\uA9B7\uA9BC\uA981\uA982\uA980") and not font_places_above(path_str, "\uA9A4", "\uA9B6"):
+        return False
+    if chars & {"\uA9BF", "\uA9BD"} and not font_wraps_cakra(path_str):
+        return False
+    if "\u1BA6" in chars:
+        if not font_places_prebase(path_str, "\u1B92", "\u1B8A", "\u1BA6"):
+            return False
+        for medial in "\u1BA1\u1BA2\u1BA3\u1BAC\u1BAD":
+            if medial + "\u1BA6" in text and not font_places_prebase(path_str, "\u1B92", "\u1B8A" + medial, "\u1BA6"):
+                return False
+    if chars & set("\u1BA4\u1BA8\u1BA9\u1B80\u1B81") and not font_places_above(path_str, "\u1B94", "\u1BA4"):
+        return False
+    return True
+
+
 def has_jawa_pasangan(text: str) -> bool:
     return any(
         a == "\uA9C0" and 0xA984 <= ord(b) <= 0xA9B2
@@ -369,7 +448,8 @@ def has_jawa_pasangan(text: str) -> bool:
 
 def fonts_covering(text: str, font_paths: list[Path]) -> list[Path]:
     """Fonts that render every visible character of `text` as the label says:
-    present in the cmap (no tofu), visibly drawn, and pasangan stacked."""
+    present in the cmap (no tofu), visibly drawn, pasangan stacked, and every
+    sandhangan on the right side of the right letter."""
     needed = {
         ch for ch in text
         if not ch.isspace() and unicodedata.category(ch)[0] != "C"
@@ -383,6 +463,8 @@ def fonts_covering(text: str, font_paths: list[Path]) -> list[Path]:
         if not all(font_draws(path_str, ch) for ch in needed):
             continue
         if needs_pasangan and not font_stacks_pasangan(path_str):
+            continue
+        if not font_places_marks(path_str, text):
             continue
         covering.append(path)
     return covering
@@ -956,7 +1038,9 @@ def generate_samples(
             if not line_fonts:
                 # Usually Latin punctuation missing from a script-only font.
                 text_to_render = strip_latin_punctuation(text_to_render)
-                line_fonts = fonts_covering(text_to_render, base_fonts) or base_fonts
+                line_fonts = fonts_covering(text_to_render, base_fonts)
+                if not line_fonts:
+                    continue  # no font draws this text correctly: pick another text
             chosen_labels = vocab.text_to_labels(text_to_render)
 
             # Restrict total label length so CTC still has enough time steps.
