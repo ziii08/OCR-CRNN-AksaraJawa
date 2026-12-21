@@ -1,0 +1,196 @@
+{
+ "images": "Scans of printed books from Wikimedia Commons (licence per book below), cut into lines, 1 bit, 96 px high.",
+ "text": "Proofread transcriptions by Javanese Wikisource contributors, CC BY-SA 4.0, https://jv.wikisource.org",
+ "books": {
+  "03515f9f": {
+   "name": "ꦏꦶꦠꦧ꧀ ꦧꦸꦧꦸꦏꦲꦒꦩꦶꦆꦱ꧀ꦭꦩ꧀꧈ ꦗꦶꦭꦶꦢ꧀ I.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/8/8c/%EA%A6%8F%EA%A6%B6%EA%A6%A0%EA%A6%A7%EA%A7%80_%EA%A6%A7%EA%A6%B8%EA%A6%A7%EA%A6%B8%EA%A6%8F%EA%A6%B2%EA%A6%92%EA%A6%A9%EA%A6%B6%EA%A6%86%EA%A6%B1%EA%A7%80%EA%A6%AD%EA%A6%A9%EA%A7%80%EA%A7%88_%EA%A6%97%EA%A6%B6%EA%A6%AD%EA%A6%B6%EA%A6%A2%EA%A7%80_I.pdf"
+  },
+  "07b0f475": {
+   "name": "ꦢꦺꦴꦔꦺꦁ꧇ꦏꦸꦕꦶꦁꦱꦼꦠꦶꦮꦼꦭ꧀ꦭꦤ꧀.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/9/9e/%EA%A6%A2%EA%A6%BA%EA%A6%B4%EA%A6%94%EA%A6%BA%EA%A6%81%EA%A7%87%EA%A6%8F%EA%A6%B8%EA%A6%95%EA%A6%B6%EA%A6%81%EA%A6%B1%EA%A6%BC%EA%A6%A0%EA%A6%B6%EA%A6%AE%EA%A6%BC%EA%A6%AD%EA%A7%80%EA%A6%AD%EA%A6%A4%EA%A7%80.pdf"
+  },
+  "0c8ed77a": {
+   "name": "ꦕꦫꦶꦠꦤꦺꦱꦶꦪꦸꦟꦸꦱ꧀.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/b/bc/%EA%A6%95%EA%A6%AB%EA%A6%B6%EA%A6%A0%EA%A6%A4%EA%A6%BA%EA%A6%B1%EA%A6%B6%EA%A6%AA%EA%A6%B8%EA%A6%9F%EA%A6%B8%EA%A6%B1%EA%A7%80.pdf"
+  },
+  "1901191a": {
+   "name": "ꦱꦼꦫꦠ꧀ꦥꦶꦮꦸꦭꦁꦗꦺꦴꦒꦺꦢ꧀.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/f/f4/%EA%A6%B1%EA%A6%BC%EA%A6%AB%EA%A6%A0%EA%A7%80%EA%A6%A5%EA%A6%B6%EA%A6%AE%EA%A6%B8%EA%A6%AD%EA%A6%81%EA%A6%97%EA%A6%BA%EA%A6%B4%EA%A6%92%EA%A6%BA%EA%A6%A2%EA%A7%80.pdf"
+  },
+  "1eeb0280": {
+   "name": "ꦥꦥꦤꦔꦶꦁꦧꦼꦒ꧀ꦗ.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/9/98/%EA%A6%A5%EA%A6%A5%EA%A6%A4%EA%A6%94%EA%A6%B6%EA%A6%81%EA%A6%A7%EA%A6%BC%EA%A6%92%EA%A7%80%EA%A6%97.pdf"
+  },
+  "24561f6c": {
+   "name": "Kawruh Kalapa, by Ki Padma Susastra.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/9/90/Kawruh_Kalapa%2C_by_Ki_Padma_Susastra.pdf"
+  },
+  "2c0c7274": {
+   "name": "Babad Cariyos Lampahanipun, R.Ng. Ranggawarsita, vol 3.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/8/82/Babad_Cariyos_Lampahanipun%2C_R.Ng._Ranggawarsita%2C_vol_3.pdf"
+  },
+  "2e0b6f70": {
+   "name": "ꦮꦱꦶꦡꦲꦢꦶ.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/d/d8/%EA%A6%AE%EA%A6%B1%EA%A6%B6%EA%A6%A1%EA%A6%B2%EA%A6%A2%EA%A6%B6.pdf"
+  },
+  "45129a97": {
+   "name": "ꦱꦼꦫꦠ꧀ꦩꦂꦢꦶꦏꦮꦶꦥꦺꦫꦁꦔꦤ꧀꧇꧒꧇.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/d/df/%EA%A6%B1%EA%A6%BC%EA%A6%AB%EA%A6%A0%EA%A7%80%EA%A6%A9%EA%A6%82%EA%A6%A2%EA%A6%B6%EA%A6%8F%EA%A6%AE%EA%A6%B6%EA%A6%A5%EA%A6%BA%EA%A6%AB%EA%A6%81%EA%A6%94%EA%A6%A4%EA%A7%80%EA%A7%87%EA%A7%92%EA%A7%87.pdf"
+  },
+  "482a0dff": {
+   "name": "ꦥꦒꦼꦭꦂꦫꦤ꧀.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/7/7b/%EA%A6%A5%EA%A6%92%EA%A6%BC%EA%A6%AD%EA%A6%82%EA%A6%AB%EA%A6%A4%EA%A7%80.pdf"
+  },
+  "49c40a34": {
+   "name": "ꦭꦩ꧀ꦥꦶꦠ꧀.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/8/83/%EA%A6%AD%EA%A6%A9%EA%A7%80%EA%A6%A5%EA%A6%B6%EA%A6%A0%EA%A7%80.pdf"
+  },
+  "4de40f11": {
+   "name": "ꦱꦼꦫꦠ꧀ꦥꦝꦭꦁꦔꦤ꧀ꦫꦶꦁꦒꦶꦠ꧀ꦥꦸꦂꦮꦗꦶꦭꦶꦢ꧀ XIII.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/d/d0/%EA%A6%B1%EA%A6%BC%EA%A6%AB%EA%A6%A0%EA%A7%80%EA%A6%A5%EA%A6%9D%EA%A6%AD%EA%A6%81%EA%A6%94%EA%A6%A4%EA%A7%80%EA%A6%AB%EA%A6%B6%EA%A6%81%EA%A6%92%EA%A6%B6%EA%A6%A0%EA%A7%80%EA%A6%A5%EA%A6%B8%EA%A6%82%EA%A6%AE%EA%A6%97%EA%A6%B6%EA%A6%AD%EA%A6%B6%EA%A6%A2%EA%A7%80_XIII.pdf"
+  },
+  "514d7c92": {
+   "name": "ꦏꦮꦶ.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/7/76/%EA%A6%8F%EA%A6%AE%EA%A6%B6.pdf"
+  },
+  "5f95d136": {
+   "name": "Javaansche Vertellingen.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/d/d4/Javaansche_Vertellingen.pdf"
+  },
+  "6767cc60": {
+   "name": "Babul Jinazati.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/5/55/Babul_Jinazati.pdf"
+  },
+  "79f222dd": {
+   "name": "ꦱꦼꦫꦠ꧀ ꦗꦏꦦꦼꦂꦠꦏꦎꦁꦏ꧇꧑.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/a/a0/%EA%A6%B1%EA%A6%BC%EA%A6%AB%EA%A6%A0%EA%A7%80_%EA%A6%97%EA%A6%8F%EA%A6%A6%EA%A6%BC%EA%A6%82%EA%A6%A0%EA%A6%8F%EA%A6%8E%EA%A6%81%EA%A6%8F%EA%A7%87%EA%A7%91.pdf"
+  },
+  "821bfe43": {
+   "name": "Serat Wirit.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/6/6f/Serat_Wirit.pdf"
+  },
+  "83f6324f": {
+   "name": "Schoolboekje ten behoeve van de Javaansche.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/f/fb/Schoolboekje_ten_behoeve_van_de_Javaansche.pdf"
+  },
+  "8e56484e": {
+   "name": "ꦥꦩꦮꦱ꧀ꦮꦺꦴꦱ꧀ꦱꦶꦁ꧇ꦏꦮꦸꦱꦤꦤ꧀.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/1/18/%EA%A6%A5%EA%A6%A9%EA%A6%AE%EA%A6%B1%EA%A7%80%EA%A6%AE%EA%A6%BA%EA%A6%B4%EA%A6%B1%EA%A7%80%EA%A6%B1%EA%A6%B6%EA%A6%81%EA%A7%87%EA%A6%8F%EA%A6%AE%EA%A6%B8%EA%A6%B1%EA%A6%A4%EA%A6%A4%EA%A7%80.pdf"
+  },
+  "93917371": {
+   "name": "ꦮꦶꦫꦶꦢ꧀ꦮꦺꦝꦂꦫꦤ꧀ꦤꦶꦁꦕꦶꦥ꧀ꦠꦱꦱ꧀ꦩꦶꦠꦤꦶꦁꦔꦺꦭ꧀ꦩꦶ.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/2/20/%EA%A6%AE%EA%A6%B6%EA%A6%AB%EA%A6%B6%EA%A6%A2%EA%A7%80%EA%A6%AE%EA%A6%BA%EA%A6%9D%EA%A6%82%EA%A6%AB%EA%A6%A4%EA%A7%80%EA%A6%A4%EA%A6%B6%EA%A6%81%EA%A6%95%EA%A6%B6%EA%A6%A5%EA%A7%80%EA%A6%A0%EA%A6%B1%EA%A6%B1%EA%A7%80%EA%A6%A9%EA%A6%B6%EA%A6%A0%EA%A6%A4%EA%A6%B6%EA%A6%81%EA%A6%94%EA%A6%BA%EA%A6%AD%EA%A7%80%EA%A6%A9%EA%A6%B6.pdf"
+  },
+  "97defb82": {
+   "name": "ꦱꦼꦫꦠ꧀ꦥꦝꦭꦁꦔꦤ꧀ꦫꦶꦁꦒꦶꦠ꧀ꦥꦸꦂꦮꦗꦶꦭꦶꦢ꧀ IV.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/5/5a/%EA%A6%B1%EA%A6%BC%EA%A6%AB%EA%A6%A0%EA%A7%80%EA%A6%A5%EA%A6%9D%EA%A6%AD%EA%A6%81%EA%A6%94%EA%A6%A4%EA%A7%80%EA%A6%AB%EA%A6%B6%EA%A6%81%EA%A6%92%EA%A6%B6%EA%A6%A0%EA%A7%80%EA%A6%A5%EA%A6%B8%EA%A6%82%EA%A6%AE%EA%A6%97%EA%A6%B6%EA%A6%AD%EA%A6%B6%EA%A6%A2%EA%A7%80_IV.pdf"
+  },
+  "a416c508": {
+   "name": "ꦩꦕꦠꦶꦠꦶ꧈ꦧꦱꦭꦤ꧀ꦕꦫꦶꦠ.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/b/b7/%EA%A6%A9%EA%A6%95%EA%A6%A0%EA%A6%B6%EA%A6%A0%EA%A6%B6%EA%A7%88%EA%A6%A7%EA%A6%B1%EA%A6%AD%EA%A6%A4%EA%A7%80%EA%A6%95%EA%A6%AB%EA%A6%B6%EA%A6%A0.pdf"
+  },
+  "a9ea8ab1": {
+   "name": "ꦕꦫꦶꦪꦺꦴꦱ꧀ꦱꦶꦥꦸꦤ꧀ ꦯꦺꦃꦗꦁꦏꦸꦁ.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/c/cd/%EA%A6%95%EA%A6%AB%EA%A6%B6%EA%A6%AA%EA%A6%BA%EA%A6%B4%EA%A6%B1%EA%A7%80%EA%A6%B1%EA%A6%B6%EA%A6%A5%EA%A6%B8%EA%A6%A4%EA%A7%80_%EA%A6%AF%EA%A6%BA%EA%A6%83%EA%A6%97%EA%A6%81%EA%A6%8F%EA%A6%B8%EA%A6%81.pdf"
+  },
+  "aec207a2": {
+   "name": "Sakathahipun serat Prajangjéyan Énggal.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/5/5f/Sakathahipun_serat_Prajangj%C3%A9yan_%C3%89nggal.pdf"
+  },
+  "aee323df": {
+   "name": "ꦱꦼꦫꦠ꧀ꦩꦂꦢꦶꦏꦮꦶꦥꦺꦫꦁꦔꦤ꧀꧇꧑꧇.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/9/92/%EA%A6%B1%EA%A6%BC%EA%A6%AB%EA%A6%A0%EA%A7%80%EA%A6%A9%EA%A6%82%EA%A6%A2%EA%A6%B6%EA%A6%8F%EA%A6%AE%EA%A6%B6%EA%A6%A5%EA%A6%BA%EA%A6%AB%EA%A6%81%EA%A6%94%EA%A6%A4%EA%A7%80%EA%A7%87%EA%A7%91%EA%A7%87.pdf"
+  },
+  "ba0f7506": {
+   "name": "Nyinau Maca Sastra Jawa.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/8/84/Nyinau_Maca_Sastra_Jawa.pdf"
+  },
+  "bb015968": {
+   "name": "De Boeken des Ouden Verbonds in de Javaansche Taal deel 1.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/a/a4/De_Boeken_des_Ouden_Verbonds_in_de_Javaansche_Taal_deel_1.pdf"
+  },
+  "bc08ac88": {
+   "name": "Iki Tjarita Satus Papat.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/d/d3/Iki_Tjarita_Satus_Papat.pdf"
+  },
+  "c2bfef4f": {
+   "name": "ꦱꦼꦫꦠ꧀ꦲꦺꦠꦁ.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/a/a4/%EA%A6%B1%EA%A6%BC%EA%A6%AB%EA%A6%A0%EA%A7%80%EA%A6%B2%EA%A6%BA%EA%A6%A0%EA%A6%81.pdf"
+  },
+  "cd6a6347": {
+   "name": "ꦥꦚ꧀ꦗꦶꦟꦫꦮꦺꦴꦁꦱ.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/7/70/%EA%A6%A5%EA%A6%9A%EA%A7%80%EA%A6%97%EA%A6%B6%EA%A6%9F%EA%A6%AB%EA%A6%AE%EA%A6%BA%EA%A6%B4%EA%A6%81%EA%A6%B1.pdf"
+  },
+  "d04d6a98": {
+   "name": "ꦱꦼꦫꦠ꧀ꦥꦝꦭꦁꦔꦤ꧀ꦫꦶꦁꦒꦶꦠ꧀ꦥꦸꦂꦮꦗꦶꦭꦶꦢ꧀ I.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/c/ce/%EA%A6%B1%EA%A6%BC%EA%A6%AB%EA%A6%A0%EA%A7%80%EA%A6%A5%EA%A6%9D%EA%A6%AD%EA%A6%81%EA%A6%94%EA%A6%A4%EA%A7%80%EA%A6%AB%EA%A6%B6%EA%A6%81%EA%A6%92%EA%A6%B6%EA%A6%A0%EA%A7%80%EA%A6%A5%EA%A6%B8%EA%A6%82%EA%A6%AE%EA%A6%97%EA%A6%B6%EA%A6%AD%EA%A6%B6%EA%A6%A2%EA%A7%80_I.pdf"
+  },
+  "d692b5eb": {
+   "name": "Serat Wulangreh.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/e/e2/Serat_Wulangreh.pdf"
+  },
+  "d767539a": {
+   "name": "ꦱꦼꦫꦠ꧀ꦥꦝꦭꦁꦔꦤ꧀ꦫꦶꦁꦒꦶꦠ꧀ꦥꦸꦂꦮꦗꦶꦭꦶꦢ꧀ III.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/b/b6/%EA%A6%B1%EA%A6%BC%EA%A6%AB%EA%A6%A0%EA%A7%80%EA%A6%A5%EA%A6%9D%EA%A6%AD%EA%A6%81%EA%A6%94%EA%A6%A4%EA%A7%80%EA%A6%AB%EA%A6%B6%EA%A6%81%EA%A6%92%EA%A6%B6%EA%A6%A0%EA%A7%80%EA%A6%A5%EA%A6%B8%EA%A6%82%EA%A6%AE%EA%A6%97%EA%A6%B6%EA%A6%AD%EA%A6%B6%EA%A6%A2%EA%A7%80_III.pdf"
+  },
+  "dae0b16b": {
+   "name": "ꦏꦶꦠꦧ꧀ꦫꦶꦁꦏꦼꦱ꧀ꦱꦤ꧀ꦧꦧꦢ꧀ꦢꦶꦥꦸꦤ꧀ꦏꦁꦗꦼꦁꦟꦨꦶꦩꦸꦑ꦳ꦩ꧀ꦩꦢ꧀.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/6/61/%EA%A6%8F%EA%A6%B6%EA%A6%A0%EA%A6%A7%EA%A7%80%EA%A6%AB%EA%A6%B6%EA%A6%81%EA%A6%8F%EA%A6%BC%EA%A6%B1%EA%A7%80%EA%A6%B1%EA%A6%A4%EA%A7%80%EA%A6%A7%EA%A6%A7%EA%A6%A2%EA%A7%80%EA%A6%A2%EA%A6%B6%EA%A6%A5%EA%A6%B8%EA%A6%A4%EA%A7%80%EA%A6%8F%EA%A6%81%EA%A6%97%EA%A6%BC%EA%A6%81%EA%A6%9F%EA%A6%A8%EA%A6%B6%EA%A6%A9%EA%A6%B8%EA%A6%91%EA%A6%B3%EA%A6%A9%EA%A7%80%EA%A6%A9%EA%A6%A2%EA%A7%80.pdf"
+  },
+  "dd369b2c": {
+   "name": "ꦠꦱꦮꦸꦥ꦳꧀ꦆꦱ꧀ꦭꦩ꧀.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/0/06/%EA%A6%A0%EA%A6%B1%EA%A6%AE%EA%A6%B8%EA%A6%A5%EA%A6%B3%EA%A7%80%EA%A6%86%EA%A6%B1%EA%A7%80%EA%A6%AD%EA%A6%A9%EA%A7%80.pdf"
+  },
+  "e7b5e54e": {
+   "name": "ꦱꦼꦫꦠ꧀ ꦏꦶꦠꦧ꧀ꦥꦸꦤ꧀ꦠꦶꦂꦥꦭ꧀ꦭꦏꦶꦪꦃ.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/0/05/%EA%A6%B1%EA%A6%BC%EA%A6%AB%EA%A6%A0%EA%A7%80_%EA%A6%8F%EA%A6%B6%EA%A6%A0%EA%A6%A7%EA%A7%80%EA%A6%A5%EA%A6%B8%EA%A6%A4%EA%A7%80%EA%A6%A0%EA%A6%B6%EA%A6%82%EA%A6%A5%EA%A6%AD%EA%A7%80%EA%A6%AD%EA%A6%8F%EA%A6%B6%EA%A6%AA%EA%A6%83.pdf"
+  },
+  "ed3afc10": {
+   "name": "Serat Asmaralaya.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/4/4b/Serat_Asmaralaya.pdf"
+  },
+  "fa97b111": {
+   "name": "ꦦꦤ꧀ꦝꦮꦒꦸꦧꦃ.pdf",
+   "license": "Public domain",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/9/93/%EA%A6%A6%EA%A6%A4%EA%A7%80%EA%A6%9D%EA%A6%AE%EA%A6%92%EA%A6%B8%EA%A6%A7%EA%A6%83.pdf"
+  }
+ }
+}
