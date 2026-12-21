@@ -1,0 +1,6 @@
+{
+  "dataset": "Wikisource (jv/su)",
+  "source": "https://dumps.wikimedia.org/jvwikisource/ , https://dumps.wikimedia.org/suwikisource/",
+  "license": "CC BY-SA 4.0",
+  "transformation": "Aksara text (Jawa) or Latin text transliterated by the app converter (Sunda), cut into lines; passages also found in the NusaAksara test set removed. Each record names its page/book."
+}
