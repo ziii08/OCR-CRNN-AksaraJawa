@@ -515,6 +515,30 @@ def inference_like_preprocess(image: np.ndarray) -> np.ndarray:
     return canvas
 
 
+
+# --- V2.2: robustness found missing by scratch/synthetic_stress.py (2026-12-21) ---------
+# Fonts held out from training read ~12 points worse than training fonts, and photos make
+# strokes thicker/thinner. Vary stroke weight and slant so glyph identity, not one font's
+# exact outline, is what the model learns.
+GLYPH_VARIATION_RATIO = _env_float("GLYPH_VARIATION_RATIO", 0.35)
+
+
+def vary_glyph_shape(image: np.ndarray, font_size: int) -> np.ndarray:
+    """White ink on a dark canvas: dilate = bolder, erode = lighter, shear = italic slant."""
+    roll = random.random()
+    if roll < 0.45:
+        k = 2 if font_size < 28 else random.choice([2, 3])
+        image = cv2.dilate(image, np.ones((k, k), np.uint8))
+    elif roll < 0.65 and font_size >= 26:  # small text would lose thin marks (cecak, wulu)
+        image = cv2.erode(image, np.ones((2, 2), np.uint8))
+    if random.random() < 0.4:
+        h, w = image.shape
+        shear = random.uniform(-0.22, 0.22)
+        matrix = np.float32([[1, shear, -shear * h / 2], [0, 1, 0]])
+        image = cv2.warpAffine(image, matrix, (w, h), borderValue=int(np.median(image)))
+    return image
+
+
 def rotate_image(image: np.ndarray, angle: float) -> np.ndarray:
     """Rotate image by a small angle, filling borders with black."""
     h, w = image.shape[:2]
@@ -933,6 +957,9 @@ def generate_samples(
         # Convert to numpy array for CV2 processing
         img_np = np.array(pil_img)
         clean_img_np = img_np.copy()
+        glyph_variation = split == "train" and random.random() < GLYPH_VARIATION_RATIO
+        if glyph_variation:
+            img_np = vary_glyph_shape(img_np, font_size)
 
         # 3. Add rotations and noise
         if split == "train":
@@ -975,6 +1002,7 @@ def generate_samples(
             "augmentation_fallback": augmentation_fallback,
             "profile": sample_profile,
             "inference_like": inference_like,
+            "glyph_variation": glyph_variation,
         })
 
     return metadata
