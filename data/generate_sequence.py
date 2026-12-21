@@ -20,11 +20,16 @@ Enhanced augmentation for robustness:
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
+import multiprocessing
 import os
 import random
 import sys
+import tarfile
+import time
 import unicodedata
+import zlib
 from functools import lru_cache
 from pathlib import Path
 
@@ -37,6 +42,7 @@ from scipy.ndimage import map_coordinates, gaussian_filter
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
+from data import realistic  # noqa: E402
 from data.characters import ScriptVocab  # noqa: E402
 
 FONTS_DIR = PROJECT_ROOT / "data" / "fonts"
@@ -93,6 +99,7 @@ CANVAS_W = 512
 CANVAS_H = 64
 MAX_LABEL_LEN = 96
 CORPUS_DIR = PROJECT_ROOT / "data" / "corpus_v2"
+REAL_LINES_DIR = PROJECT_ROOT / "data" / "real_lines"
 
 def load_natural_corpus(split: str) -> list[dict]:
     path = CORPUS_DIR / f"{split}.jsonl"
@@ -104,6 +111,21 @@ def load_natural_corpus(split: str) -> list[dict]:
             if line.strip():
                 records.append(json.loads(line))
     return records
+
+def load_wikisource(split: str) -> list[dict]:
+    """Real running text from Wikisource (see corpus_v2/wikisource_attribution.json); 8% for val."""
+    path = CORPUS_DIR / "wikisource.jsonl.gz"
+    if not path.exists():
+        return []
+    records = []
+    with gzip.open(path, "rt", encoding="utf-8") as handle:
+        for line in handle:
+            row = json.loads(line)
+            in_val = zlib.crc32(row["text"].encode()) % 100 < 8
+            if in_val == (split == "val"):
+                records.append({"wikisource": True, "unicode": row["text"], "labels": [], "source": "wikisource"})
+    return records
+
 
 def font_split(font_paths: list[Path], split: str) -> list[Path]:
     paths = sorted(font_paths, key=lambda path: path.name.lower())
@@ -308,6 +330,12 @@ CONTINUOUS_RATIO = _env_float("CONTINUOUS_RATIO", 0.75)
 INFERENCE_LIKE_RATIO = _env_float("INFERENCE_LIKE_RATIO", 0.35)
 # Share of corpus lines whose spelling is varied before rendering (V2.3); 0 disables.
 SPELLING_VARIATION_RATIO = _env_float("SPELLING_VARIATION_RATIO", 1.0)
+# V2.4 (audit on real scans, 2026-12-22): share of lines rendered by data/realistic.py, share of
+# corpus lines taken from Wikisource, and share of old-print looks (halftone paper, slanted type).
+REALISTIC_RATIO = _env_float("REALISTIC_RATIO", 0.8)
+WIKISOURCE_RATIO = _env_float("WIKISOURCE_RATIO", 0.8)
+OLD_PRINT_RATIO = _env_float("OLD_PRINT_RATIO", 0.35)
+REAL_REPEAT = int(_env_float("REAL_REPEAT", 2))  # copies of every scanned training line
 SYNTH_PUNCTUATION = [".", ",", "-", "?", "!", ":"]
 
 
@@ -496,6 +524,8 @@ def crop_continuous_jawa(text: str, min_len: int = 10, max_len: int = 40) -> str
     """
     if len(text) <= max_len:
         return text
+    if min_len >= len(text):
+        return text
     starts = _jawa_syllable_starts(text)
     if len(starts) < 3:
         return text
@@ -562,8 +592,22 @@ def vary_spelling(script: str, text: str) -> str:
     return _vary_jawa_spelling(text) if script == "jawa" else _vary_sunda_spelling(text)
 
 
+def crop_wikisource(script: str, text: str) -> str:
+    """A piece as long as a real line (NusaAksara: 1-60 characters, median 29 Jawa / 10 Sunda)."""
+    if script == "jawa":
+        lo = random.choice([2, 8, 20, 30])
+        return crop_continuous_jawa(text, lo, random.randint(lo + 4, 58)) if len(text) > lo + 4 else text
+    words = text.split()
+    n = random.choice([1, 2, 3, 5, 7, 9, 11])
+    at = random.randint(0, max(0, len(words) - n))
+    return vary_spelling(script, " ".join(words[at: at + n]))
+
+
 def compose_line(script: str, vocab: ScriptVocab, word_texts: list[str], natural: dict | None) -> str:
     """Final text to render; labels are always derived from it (vocab.text_to_labels)."""
+    if natural is not None and natural.get("wikisource"):
+        kept = "".join(ch for ch in natural["unicode"] if ch in vocab.char_to_label or ch == " ")
+        return crop_wikisource(script, kept)
     if natural is not None:
         if script == "jawa":
             continuous = natural.get("unicode_continuous")
@@ -778,6 +822,7 @@ def generate_samples(
     output_dir: Path,
     vocab: ScriptVocab,
     natural_ratio: float = 0.5,
+    first_index: int = 0,
 ) -> list[dict]:
     if not 0.0 <= natural_ratio <= 1.0:
         raise ValueError("natural_ratio must be between 0.0 and 1.0")
@@ -803,17 +848,17 @@ def generate_samples(
 
     metadata = []
     natural_records = load_natural_corpus(split)
+    wikisource_records = load_wikisource(split)
     if natural_ratio > 0.0 and not natural_records:
         raise RuntimeError(
             f"Natural corpus is missing for split '{split}' at {CORPUS_DIR}"
         )
 
-    print(f"Generating {num_samples} samples for {script} ({split}) using {len(font_paths)} fonts ...")
-    print(f"Natural corpus records: {len(natural_records)} (ratio={natural_ratio:.0%})")
-    if script == "jawa" and EXCLUDED_JAWA_FONT_NAMES:
-        print(f"Excluded {len(EXCLUDED_JAWA_FONT_NAMES)} invalid Javanese fonts from dataset generation.")
+    if first_index == 0:
+        print(f"{script} {split}: {len(font_paths)} fonts, NusaX {len(natural_records)} + Wikisource "
+              f"{len(wikisource_records)} text records (corpus ratio {natural_ratio:.0%})", flush=True)
 
-    for i in range(num_samples):
+    for i in range(first_index, first_index + num_samples):
         profile_roll = random.random()
         if profile_roll < natural_ratio:
             sample_profile = "natural"
@@ -831,7 +876,8 @@ def generate_samples(
             natural = None
 
             if sample_profile == "natural":
-                natural = random.choice(natural_records)
+                natural = random.choice(
+                    wikisource_records if wikisource_records and random.random() < WIKISOURCE_RATIO else natural_records)
                 chosen_labels = list(natural["labels"])
                 word_texts = natural["unicode"].split()
                 word_label_counts = [
@@ -1047,6 +1093,20 @@ def generate_samples(
             if chosen_labels and len(chosen_labels) <= MAX_LABEL_LEN:
                 break
 
+        # 2a. Line on a printed page, cut out and cleaned like inference (V2.4)
+        if split != "train" or random.random() < REALISTIC_RATIO:
+            font_path = random.choice(line_fonts)
+            around = [text_to_render]
+            if wikisource_records:
+                around = [crop_wikisource(script, random.choice(wikisource_records)["unicode"]) for _ in range(2)]
+            img_np = realistic.render(text_to_render, str(font_path), [t for t in around if t.strip()],
+                                      old_print=OLD_PRINT_RATIO, clean=split != "train" and i % 2 == 0)
+            filename = f"{split}_{i:06d}.png"
+            cv2.imwrite(str(split_dir / filename), img_np)
+            metadata.append({"filename": f"{split}/{filename}", "labels": chosen_labels, "text": text_to_render,
+                             "source": sample_source, "font": font_path.name, "profile": "realistic"})
+            continue
+
         # 2. Draw text using PIL
         canvas_w = CANVAS_W
         canvas_h = CANVAS_H
@@ -1179,7 +1239,7 @@ def generate_samples(
             img_np = 255 - img_np
 
         # Save image file
-        filename = f"{split}_{i:05d}.png"
+        filename = f"{split}_{i:06d}.png"
         filepath = split_dir / filename
         cv2.imwrite(str(filepath), img_np)
 
@@ -1200,37 +1260,81 @@ def generate_samples(
 
     return metadata
 
+def _worker(job: tuple) -> list[dict]:
+    script, split, count, first, natural_ratio, output_dir, seed = job
+    random.seed(seed)
+    np.random.seed(seed % 2**32)
+    cv2.setNumThreads(1)
+    return generate_samples(script, split, count, output_dir, ScriptVocab(script), natural_ratio, first)
+
+
+def _real_worker(job: tuple) -> list[dict]:
+    rows, split, first, output_dir, script, seed = job
+    random.seed(seed)
+    np.random.seed(seed % 2**32)
+    cv2.setNumThreads(1)
+    vocab, out = ScriptVocab(script), []
+    with tarfile.open(REAL_LINES_DIR / "images.tar") as tar:
+        for k, row in enumerate(rows):
+            labels = vocab.text_to_labels(row["text"])
+            if not labels or len(labels) > MAX_LABEL_LEN:
+                continue
+            raw = np.frombuffer(tar.extractfile(row["file"]).read(), np.uint8)
+            gray = cv2.imdecode(raw, cv2.IMREAD_GRAYSCALE)
+            for copy in range(REAL_REPEAT if split == "train" else 1):
+                name = f"{split}/real_{first + k:06d}_{copy}.png"
+                cv2.imwrite(str(output_dir / name), realistic.augment_real(gray, first=copy == 0))
+                out.append({"filename": name, "labels": labels, "text": row["text"], "source": "wikisource_scan",
+                            "font": row["file"].split("/")[0], "profile": "real"})
+    return out
+
+
+def add_real_lines(script: str, split: str, output_dir: Path, pool) -> list[dict]:
+    """Scanned lines with human transcriptions (data/real_lines, Jawa only for now)."""
+    index = REAL_LINES_DIR / f"{split}.jsonl"
+    if not index.exists() or REAL_REPEAT < 1:
+        return []
+    rows = [json.loads(line) for line in index.read_text(encoding="utf-8").splitlines()]
+    (output_dir / split).mkdir(parents=True, exist_ok=True)
+    step = 400
+    jobs = [(rows[a: a + step], split, a, output_dir, script, 77_000 + a) for a in range(0, len(rows), step)]
+    return [m for part in pool.imap(_real_worker, jobs) for m in part]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate sequence datasets for OCR")
     parser.add_argument("--script", type=str, required=True, choices=["jawa", "sunda"])
     parser.add_argument("--train-samples", type=int, default=1000)
     parser.add_argument("--val-samples", type=int, default=250)
     parser.add_argument("--natural-ratio", type=float, default=0.5)
+    parser.add_argument("--workers", type=int, default=os.cpu_count() or 1)
+    parser.add_argument("--seed", type=int, default=int(time.time()))
     args = parser.parse_args()
 
-    vocab = ScriptVocab(args.script)
     output_dir = PROJECT_ROOT / "data" / "dataset" / args.script
-
-    # Generate splits
-    train_meta = generate_samples(
-        args.script, "train", args.train_samples, output_dir, vocab,
-        natural_ratio=args.natural_ratio,
-    )
-    val_meta = generate_samples(
-        args.script, "val", args.val_samples, output_dir, vocab,
-        natural_ratio=args.natural_ratio,
-    )
-
-    # Save combined metadata
-    combined_meta = {
-        "train": train_meta,
-        "val": val_meta
-    }
+    combined_meta, started = {}, time.time()
+    with multiprocessing.Pool(args.workers) as pool:
+        for split, total in (("train", args.train_samples), ("val", args.val_samples)):
+            step = 500
+            jobs = [
+                (args.script, split, min(step, total - first), first, args.natural_ratio, output_dir,
+                 args.seed + first + (10**7 if split == "val" else 0))
+                for first in range(0, total, step)
+            ]
+            rows = []
+            for part in pool.imap(_worker, jobs):
+                rows += part
+            real = add_real_lines(args.script, split, output_dir, pool)
+            combined_meta[split] = rows + real
+            print(f"{split}: {len(rows)} rendered + {len(real)} scanned lines, {time.time() - started:.0f}s", flush=True)
+    # tf.data shuffles in a small window only, so mix scanned and rendered lines here
+    random.Random(args.seed).shuffle(combined_meta["train"])
 
     with open(output_dir / "metadata.json", "w", encoding="utf-8") as f:
-        json.dump(combined_meta, f, indent=2, ensure_ascii=False)
+        json.dump(combined_meta, f, ensure_ascii=False)
 
     print(f"Dataset generated successfully at {output_dir}")
+
 
 if __name__ == "__main__":
     main()

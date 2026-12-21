@@ -27,9 +27,8 @@ LR="${LR:-5e-4}"
 RESUME="${RESUME:-1}"
 CLEAN_DATASET="${CLEAN_DATASET:-0}"
 FORCE_REGENERATE="${FORCE_REGENERATE:-0}"
-CLEAR_CACHE="${CLEAR_CACHE:-0}"
 INITIAL_WEIGHTS="${INITIAL_WEIGHTS:-}"
-NATURAL_RATIO="${NATURAL_RATIO:-0.5}"
+NATURAL_RATIO="${NATURAL_RATIO:-0.7}"
 # V2.1 data knobs, read by data/generate_sequence.py from the environment.
 export LIGHT_BG_RATIO="${LIGHT_BG_RATIO:-0.0}"            # inference is always white-on-black
 export CONTINUOUS_RATIO="${CONTINUOUS_RATIO:-0.75}"        # Jawa: share of no-space (printed) lines
@@ -37,6 +36,10 @@ export INFERENCE_LIKE_RATIO="${INFERENCE_LIKE_RATIO:-0.35}" # share passed throu
 export GLYPH_VARIATION_RATIO="${GLYPH_VARIATION_RATIO:-0.35}" # stroke weight / slant variation (V2.2)
 export CLUTTER_RATIO="${CLUTTER_RATIO:-0.15}"                 # neighbour-line fragments / side bars (V2.2)
 export SPELLING_VARIATION_RATIO="${SPELLING_VARIATION_RATIO:-1.0}" # letters missing from NusaX: pepet, dda, murda / é (V2.3)
+export REALISTIC_RATIO="${REALISTIC_RATIO:-0.8}"     # rendered on a page and cleaned like inference (V2.4)
+export WIKISOURCE_RATIO="${WIKISOURCE_RATIO:-0.8}"   # share of corpus lines from Wikisource (V2.4)
+export OLD_PRINT_RATIO="${OLD_PRINT_RATIO:-0.35}"    # halftone paper / slanted old type (V2.4)
+export REAL_REPEAT="${REAL_REPEAT:-2}"               # copies of each scanned line, if data/real_lines exists (V2.4)
 
 echo "=========================================================================="
 echo " Starting Javanese Sequence OCR CRNN + CTC Training Pipeline "
@@ -54,6 +57,7 @@ echo "  Inference-like Ratio: $INFERENCE_LIKE_RATIO"
 echo "  Glyph Variation Ratio: $GLYPH_VARIATION_RATIO"
 echo "  Clutter Ratio: $CLUTTER_RATIO"
 echo "  Spelling Variation Ratio: $SPELLING_VARIATION_RATIO"
+echo "  Realistic / Wikisource / Old print: $REALISTIC_RATIO / $WIKISOURCE_RATIO / $OLD_PRINT_RATIO, real x$REAL_REPEAT"
 echo "=========================================================================="
 
 # 1. Optionally clean old dataset
@@ -80,9 +84,6 @@ echo -e "\n[Step 2/3] Training Javanese CRNN + CTC model..."
 TRAIN_ARGS=("--script" "$SCRIPT" "--epochs" "$EPOCHS" "--lr" "$LR")
 if [ "$RESUME" = "1" ]; then
     TRAIN_ARGS+=("--resume")
-fi
-if [ "$CLEAR_CACHE" = "1" ]; then
-    TRAIN_ARGS+=("--clear-cache")
 fi
 if [ -n "$INITIAL_WEIGHTS" ]; then
     TRAIN_ARGS+=("--initial-weights" "$INITIAL_WEIGHTS")
@@ -116,6 +117,7 @@ if [ -d "/kaggle/working" ]; then
     cp "$SAVE_DIR/crnn_checkpoint.weights.h5" "$KAGGLE_OUTPUT_DIR/" 2>/dev/null || true
     cp "$SAVE_DIR/latest_checkpoint.weights.h5" "$KAGGLE_OUTPUT_DIR/" 2>/dev/null || true
     cp "$SAVE_DIR/training_log.csv" "$KAGGLE_OUTPUT_DIR/" 2>/dev/null || true
+    rm -rf "$DATASET_DIR"  # can be regenerated; keeps the notebook output small
 fi
 
 echo -e "\n=========================================================================="
