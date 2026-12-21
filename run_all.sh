@@ -35,6 +35,7 @@ export LIGHT_BG_RATIO="${LIGHT_BG_RATIO:-0.0}"            # inference is always 
 export CONTINUOUS_RATIO="${CONTINUOUS_RATIO:-0.75}"        # Jawa: share of no-space (printed) lines
 export INFERENCE_LIKE_RATIO="${INFERENCE_LIKE_RATIO:-0.35}" # share passed through app-style preprocess
 export GLYPH_VARIATION_RATIO="${GLYPH_VARIATION_RATIO:-0.35}" # stroke weight / slant variation (V2.2)
+export CLUTTER_RATIO="${CLUTTER_RATIO:-0.15}"                 # neighbour-line fragments / side bars (V2.2)
 
 echo "=========================================================================="
 echo " Starting Javanese Sequence OCR CRNN + CTC Training Pipeline "
@@ -50,6 +51,7 @@ echo "  Light Background Ratio: $LIGHT_BG_RATIO"
 echo "  Continuous (no-space) Ratio: $CONTINUOUS_RATIO"
 echo "  Inference-like Ratio: $INFERENCE_LIKE_RATIO"
 echo "  Glyph Variation Ratio: $GLYPH_VARIATION_RATIO"
+echo "  Clutter Ratio: $CLUTTER_RATIO"
 echo "=========================================================================="
 
 # 1. Optionally clean old dataset

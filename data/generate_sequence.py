@@ -539,6 +539,50 @@ def vary_glyph_shape(image: np.ndarray, font_size: int) -> np.ndarray:
     return image
 
 
+# Real line crops also hold things that are not their text: descenders / pasangan /
+# sandhangan of the neighbouring lines and page or screen edges. Unseen in training, these
+# were read as extra characters at the start/end of a line (stress test "edge": 19% -> the
+# model invents sandhangan). Labels stay the same, so the model learns to ignore them.
+CLUTTER_RATIO = _env_float("CLUTTER_RATIO", 0.15)
+_CLUTTER_POOL: list[np.ndarray] = []
+
+
+def remember_for_clutter(image: np.ndarray) -> None:
+    _CLUTTER_POOL.append(image)
+    if len(_CLUTTER_POOL) > 64:
+        _CLUTTER_POOL.pop(0)
+
+
+def _ink_rows(image: np.ndarray) -> tuple[int, int] | None:
+    rows = np.where((image > int(np.median(image)) + 40).any(axis=1))[0]
+    return (int(rows.min()), int(rows.max())) if rows.size else None
+
+
+def add_clutter(image: np.ndarray) -> np.ndarray:
+    """Fragment of another line in the empty band above/below the text, or a side bar."""
+    h, w = image.shape
+    out = image.copy()
+    own = _ink_rows(out)
+    if own is not None and _CLUTTER_POOL and random.random() < 0.7:
+        top_room, bottom_room = own[0] - 2, h - own[1] - 3
+        src = random.choice(_CLUTTER_POOL)
+        src_rows = _ink_rows(src)
+        at_top = top_room >= bottom_room
+        room = top_room if at_top else bottom_room
+        if src_rows is not None and room >= 3:
+            frag_h = random.randint(3, min(room, max(3, h // 4)))
+            # bottom of the line above goes on top; top of the line below goes at the bottom
+            strip = src[src_rows[1] - frag_h + 1: src_rows[1] + 1] if at_top else src[src_rows[0]: src_rows[0] + frag_h]
+            strip = np.roll(strip, random.randint(-w // 3, w // 3), axis=1)
+            region = out[:frag_h] if at_top else out[h - frag_h:]
+            np.maximum(region, strip[: region.shape[0]], out=region)
+            return out
+    bar_w = random.randint(2, 7)
+    x = 0 if random.random() < 0.5 else w - bar_w
+    out[:, x: x + bar_w] = random.randint(150, 255)
+    return out
+
+
 def rotate_image(image: np.ndarray, angle: float) -> np.ndarray:
     """Rotate image by a small angle, filling borders with black."""
     h, w = image.shape[:2]
@@ -960,6 +1004,13 @@ def generate_samples(
         glyph_variation = split == "train" and random.random() < GLYPH_VARIATION_RATIO
         if glyph_variation:
             img_np = vary_glyph_shape(img_np, font_size)
+        clutter = False
+        if split == "train":
+            if random.random() < CLUTTER_RATIO:
+                img_np = add_clutter(img_np)
+                clutter = True
+            else:
+                remember_for_clutter(img_np)
 
         # 3. Add rotations and noise
         if split == "train":
@@ -1003,6 +1054,7 @@ def generate_samples(
             "profile": sample_profile,
             "inference_like": inference_like,
             "glyph_variation": glyph_variation,
+            "clutter": clutter,
         })
 
     return metadata
