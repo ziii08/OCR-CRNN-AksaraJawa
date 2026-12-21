@@ -89,34 +89,31 @@ class ArtifactExportCallback(keras.callbacks.Callback):
         copy_artifacts(self.save_dir, self.export_dir)
 
 
-class TimeLimit(keras.callbacks.Callback):
-    """Stop in time to export when a session is about to run out (TIME_LIMIT_HOURS)."""
+class LrPlan(keras.callbacks.Callback):
+    """Warm-up, then cosine to 1% of the peak. With a time budget the number of epochs is fixed
+    after the first one, from its real duration, so the schedule always reaches its end."""
 
-    def __init__(self, hours: float):
+    def __init__(self, peak: float, steps: int, epochs: int, hours: float):
         super().__init__()
-        self.end, self.epoch_start = time.time() + 3600 * hours, time.time()
+        self.peak, self.steps, self.epochs, self.hours = peak, steps, epochs, hours
+        self.warmup, self.step, self.started = min(1000, steps), 0, time.time()
 
-    def on_epoch_begin(self, epoch, logs=None):
-        self.epoch_start = time.time()
+    def on_train_batch_begin(self, batch, logs=None):
+        if self.step % 20 == 0:
+            t = min(1.0, max(0.0, (self.step - self.warmup) / max(1, self.steps * self.epochs - self.warmup)))
+            up = min(1.0, (self.step + 1) / self.warmup)
+            self.model.optimizer.learning_rate.assign(self.peak * up * (0.01 + 0.99 * 0.5 * (1 + float(np.cos(np.pi * t)))))
+        self.step += 1
 
     def on_epoch_end(self, epoch, logs=None):
-        if time.time() + 1.1 * (time.time() - self.epoch_start) > self.end:
-            print("Time limit reached, stopping after this epoch.")
+        used = time.time() - self.started
+        if epoch == 0 and self.hours > 0:
+            fit_in = 1 + int((self.hours * 3600 - used - 240) / used)  # 240 s for the export
+            self.epochs = max(1, min(self.epochs, fit_in))
+        if epoch == 0:
+            print(f"first epoch {used:.0f}s, planning {self.epochs} epochs", flush=True)
+        if epoch + 1 >= self.epochs:
             self.model.stop_training = True
-
-
-class WarmupCosine(keras.optimizers.schedules.LearningRateSchedule):
-    def __init__(self, peak: float, total_steps: int, warmup: int):
-        self.peak, self.total_steps, self.warmup = peak, total_steps, warmup
-
-    def __call__(self, step):
-        step = tf.cast(step, tf.float32)
-        up = step / float(max(1, self.warmup))
-        t = tf.clip_by_value((step - self.warmup) / float(max(1, self.total_steps - self.warmup)), 0.0, 1.0)
-        return self.peak * tf.where(step < self.warmup, up, 0.01 + 0.99 * 0.5 * (1.0 + tf.cos(np.pi * t)))
-
-    def get_config(self):
-        return {"peak": self.peak, "total_steps": self.total_steps, "warmup": self.warmup}
 
 
 def copy_artifacts(save_dir: Path, export_dir: Path | None) -> None:
@@ -246,8 +243,9 @@ def main() -> None:
     print(f"train {len(train_samples)} lines ({steps} steps of {BATCH_SIZE}), val {len(val_samples)}", flush=True)
 
     training_model, _, base_model = create_model(vocab.num_classes, IMG_WIDTH, IMG_HEIGHT)
-    schedule = WarmupCosine(args.lr, steps * args.epochs, min(1000, steps))
-    training_model.compile(optimizer=keras.optimizers.Adam(schedule, clipnorm=5.0, use_ema=True, ema_momentum=0.999))
+    # no XLA: the native CTC op does not support it
+    training_model.compile(optimizer=keras.optimizers.Adam(args.lr, clipnorm=5.0, use_ema=True, ema_momentum=0.999),
+                           jit_compile=False)
     training_model(tf.zeros((1, IMG_HEIGHT, IMG_WIDTH, 1), dtype=tf.float32))
 
     start = Path(args.initial_weights) if args.initial_weights else latest_path if args.resume else None
@@ -265,9 +263,8 @@ def main() -> None:
         keras.callbacks.ModelCheckpoint(str(latest_path), save_weights_only=True),
         keras.callbacks.CSVLogger(str(save_dir / "training_log.csv"), append=args.resume),
         ArtifactExportCallback(save_dir, export_dir),
+        LrPlan(args.lr, steps, args.epochs, args.time_limit_hours),
     ]
-    if args.time_limit_hours > 0:
-        callbacks.append(TimeLimit(args.time_limit_hours))
     training_model.fit(train_ds, epochs=args.epochs, callbacks=callbacks, verbose=2)
 
     labels = {"class_names": vocab.labels, "label_to_char": vocab.label_to_char, "index_to_label": vocab.idx_to_label}
