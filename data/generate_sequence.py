@@ -1118,7 +1118,9 @@ def generate_samples(
                                         has_cakra_keret = True
                                 
                                 # 2. 60% chance for vowel sandhangan (only if not cakra_keret)
+                                has_vowel = False
                                 if not has_cakra_keret and random.random() < 0.60:
+                                    has_vowel = True
                                     v = random.choice(vowels)
                                     if v == "taling_tarung":
                                         word_labels.extend(["taling", "tarung"])
@@ -1131,7 +1133,11 @@ def generate_samples(
                                 if random.random() < 0.30:
                                     # Panyangga looks like cecak but is rare in real text
                                     # (cecak was read as panyangga 105 times in NusaAksara).
-                                    f = random.choices(finals, weights=[30, 20, 20, 5, 25])[0]
+                                    # pangkon kills the vowel: after a vowel sign (or cakra keret)
+                                    # it is invalid and the shaper draws a dotted circle (◌) that
+                                    # is not in the label
+                                    weights = [30, 20, 20, 5, 0 if has_vowel or has_cakra_keret else 25]
+                                    f = random.choices(finals, weights=weights)[0]
                                     word_labels.append(f)
                                     if f == "pangkon":
                                         break
