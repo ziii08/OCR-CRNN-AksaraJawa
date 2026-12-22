@@ -512,6 +512,55 @@ def font_places_marks(path_str: str, text: str) -> bool:
     return True
 
 
+# Letters a careless font may draw with the very same shape. A font that does gives the model
+# one picture with two different targets (Codex review: Djoharudin_beta draws dha = dda = dha
+# murda, Hanjuang ja = za, pa = fa = va and . , - ? ! alike; 17 of 39 Sunda stress errors
+# "full stop read as comma" were Hanjuang). Such a font is not used for text holding them.
+CONFUSABLE_GROUPS = (
+    "\uA99D\uA99E\uA9A3",        # ꦝ ꦞ ꦣ
+    "\uA9A2\uA9A4",              # ꦢ ꦤ
+    "\uA9A0\uA99B",              # ꦠ ꦛ
+    "\uA9A5\uA9A6",              # ꦥ ꦦ
+    "\uA9A9\uA9A5",              # ꦩ ꦥ
+    "\u1B8F\u1B90",              # ᮏ ᮐ
+    "\u1B95\u1B96\u1B97",        # ᮕ ᮖ ᮗ
+    "\u1BA9\u1BA8",              # ᮩ ᮨ
+    ".,-?!:",
+)
+_CONFUSABLE = {ch: grp for grp in CONFUSABLE_GROUPS for ch in grp}
+
+
+def _glyph(path_str: str, ch: str) -> np.ndarray:
+    """Ink of `ch` alone; a vowel sign is drawn on a base letter and the base's ink removed (else
+    the base dominates the comparison and every pair of marks looks alike)."""
+    if unicodedata.category(ch) in ("Mn", "Mc"):
+        base = "\uA98F" if 0xA980 <= ord(ch) <= 0xA9DF else "\u1B8A"
+        font = ImageFont.truetype(path_str, 56)
+
+        def render(text: str) -> np.ndarray:
+            img = Image.new("L", (600, 260), 0)
+            ImageDraw.Draw(img).text((100, 80), text, fill=255, font=font)
+            return np.asarray(img) > 128
+
+        mark = render(base + ch) & ~render(base)
+        cols = np.nonzero(mark.any(axis=0))[0]
+        return mark[:, cols[0]:cols[-1] + 1] if len(cols) else mark[:, :0]
+    return _ink_mask(path_str, ch)
+
+
+@lru_cache(maxsize=None)
+def font_distinct(path_str: str, ch: str) -> bool:
+    """False if the font draws `ch` exactly like another letter of its confusable group."""
+    a = _glyph(path_str, ch)
+    for other in _CONFUSABLE.get(ch, ""):
+        if other == ch or not font_draws(path_str, other):
+            continue
+        b = _glyph(path_str, other)
+        if a.shape == b.shape and a.any() and _similar(a, b) > 0.97:
+            return False
+    return True
+
+
 def has_jawa_pasangan(text: str) -> bool:
     return any(
         a == "\uA9C0" and 0xA984 <= ord(b) <= 0xA9B2
@@ -534,6 +583,8 @@ def fonts_covering(text: str, font_paths: list[Path]) -> list[Path]:
         if not {ord(ch) for ch in needed} <= font_codepoints(path_str):
             continue
         if not all(font_draws(path_str, ch) for ch in needed):
+            continue
+        if not all(font_distinct(path_str, ch) for ch in needed if ch in _CONFUSABLE):
             continue
         if needs_pasangan and not font_stacks_pasangan(path_str):
             continue
