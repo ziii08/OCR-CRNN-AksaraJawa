@@ -32,6 +32,7 @@ BATCH_SIZE = int(os.environ.get("BATCH_SIZE", 64))
 IMG_WIDTH = 512
 IMG_HEIGHT = 64
 MAX_LABEL_LEN = 96  # Maximum labels in one line image; CTC has 128 timesteps at 512px width.
+TIME_STEPS = IMG_WIDTH // 4  # model output steps (stride 4)
 AUGMENT = os.environ.get("ONLINE_AUGMENT", "1") == "1"
 ARTIFACTS = ["latest_checkpoint.weights.h5", "crnn_checkpoint.weights.h5", "training_log.csv", "labels.json",
              "aksara_crnn.keras", "aksara_crnn.tflite", "aksara_crnn_latest.tflite"]
@@ -114,6 +115,20 @@ class LrPlan(keras.callbacks.Callback):
             print(f"first epoch {used:.0f}s, planning {self.epochs} epochs", flush=True)
         if epoch + 1 >= self.epochs:
             self.model.stop_training = True
+
+
+def fits_ctc(samples: list[dict], vocab: ScriptVocab) -> list[dict]:
+    """CTC needs a step per label plus a blank between equal neighbours. A longer label cannot be
+    read at all and makes the loss infinite; drop it (counted) instead of failing the run."""
+    keep = []
+    for s in samples:
+        ids = vocab.encode_string(s["labels"])
+        need = len(ids) + sum(a == b for a, b in zip(ids, ids[1:]))
+        if need <= TIME_STEPS and len(ids) <= MAX_LABEL_LEN:
+            keep.append(s)
+    if len(keep) < len(samples):
+        print(f"  dropped {len(samples) - len(keep)} lines too long for {TIME_STEPS} CTC steps", flush=True)
+    return keep
 
 
 def copy_artifacts(save_dir: Path, export_dir: Path | None) -> None:
@@ -237,6 +252,7 @@ def main() -> None:
 
     vocab = ScriptVocab(args.script)
     train_samples, val_samples = load_dataset_metadata(script_dir)
+    train_samples, val_samples = fits_ctc(train_samples, vocab), fits_ctc(val_samples, vocab)
     train_ds = make_dataset(train_samples, script_dir, vocab, training=True)
     val_ds = make_dataset(val_samples, script_dir, vocab, training=False)
     steps = len(train_samples) // BATCH_SIZE
