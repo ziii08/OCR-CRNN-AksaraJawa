@@ -34,7 +34,7 @@ IMG_HEIGHT = 64
 MAX_LABEL_LEN = 96  # Maximum labels in one line image; CTC has 128 timesteps at 512px width.
 TIME_STEPS = IMG_WIDTH // 4  # model output steps (stride 4)
 AUGMENT = os.environ.get("ONLINE_AUGMENT", "1") == "1"
-ARTIFACTS = ["latest_checkpoint.weights.h5", "crnn_checkpoint.weights.h5", "training_log.csv", "labels.json",
+ARTIFACTS = ["latest_checkpoint.weights.h5", "crnn_checkpoint.weights.h5", "training_log.csv", "labels.json", "train_state.json",
              "aksara_crnn.keras", "aksara_crnn.tflite", "aksara_crnn_latest.tflite"]
 
 
@@ -92,12 +92,17 @@ class ArtifactExportCallback(keras.callbacks.Callback):
 
 class LrPlan(keras.callbacks.Callback):
     """Warm-up, then cosine to 1% of the peak. With a time budget the number of epochs is fixed
-    after the first one, from its real duration, so the schedule always reaches its end."""
+    after the first one, from its real duration, so the schedule always reaches its end.
+    A resumed run continues the schedule where it stopped (state from train_state.json)."""
 
-    def __init__(self, peak: float, steps: int, epochs: int, hours: float):
+    def __init__(self, peak: float, steps: int, epochs: int, hours: float, warmup: int = 1000,
+                 state: dict | None = None):
         super().__init__()
         self.peak, self.steps, self.epochs, self.hours = peak, steps, epochs, hours
-        self.warmup, self.step, self.started = min(1000, steps), 0, time.time()
+        self.warmup, self.step, self.started = max(1, min(warmup, steps)), 0, time.time()
+        self.resumed = bool(state)
+        if state:
+            self.step, self.epochs = int(state["step"]), int(state["epochs_planned"])
 
     def on_train_batch_begin(self, batch, logs=None):
         if self.step % 20 == 0:
@@ -106,15 +111,34 @@ class LrPlan(keras.callbacks.Callback):
             self.model.optimizer.learning_rate.assign(self.peak * up * (0.01 + 0.99 * 0.5 * (1 + float(np.cos(np.pi * t)))))
         self.step += 1
 
+    def on_epoch_begin(self, epoch, logs=None):
+        self.first_epoch = getattr(self, "first_epoch", epoch)
+
     def on_epoch_end(self, epoch, logs=None):
         used = time.time() - self.started
-        if epoch == 0 and self.hours > 0:
+        if epoch == self.first_epoch and self.hours > 0 and not self.resumed:
             fit_in = 1 + int((self.hours * 3600 - used - 240) / used)  # 240 s for the export
             self.epochs = max(1, min(self.epochs, fit_in))
-        if epoch == 0:
+        if epoch == self.first_epoch:
             print(f"first epoch {used:.0f}s, planning {self.epochs} epochs", flush=True)
         if epoch + 1 >= self.epochs:
             self.model.stop_training = True
+
+
+class StateSaver(keras.callbacks.Callback):
+    """train_state.json after every epoch: what --resume needs besides the weights (the weights
+    file alone restarted warm-up and cosine and forgot the best CER, Codex review B10)."""
+
+    def __init__(self, path: Path, plan: LrPlan, best: float | None):
+        super().__init__()
+        self.path, self.plan, self.best = path, plan, best
+
+    def on_epoch_end(self, epoch, logs=None):
+        cer = (logs or {}).get("select_cer")
+        if cer is not None and (self.best is None or cer < self.best):
+            self.best = float(cer)
+        self.path.write_text(json.dumps({"epoch": epoch + 1, "step": self.plan.step, "epochs_planned": self.plan.epochs,
+                                         "best_select_cer": self.best, "peak_lr": self.plan.peak}, indent=1))
 
 
 def fits_ctc(samples: list[dict], vocab: ScriptVocab) -> list[dict]:
@@ -241,6 +265,8 @@ def main() -> None:
     parser.add_argument("--initial-weights", type=str, default="", help="Checkpoint of a previous run to start from")
     parser.add_argument("--export-dir", type=str, default="", help="Directory to copy checkpoints/logs after each epoch")
     parser.add_argument("--time-limit-hours", type=float, default=float(os.environ.get("TIME_LIMIT_HOURS", 0)))
+    parser.add_argument("--warmup-steps", type=int, default=int(os.environ.get("WARMUP_STEPS", 1000)),
+                        help="LR warm-up; a fine-tune from a trained checkpoint needs few (e.g. 200)")
     args = parser.parse_args()
 
     script_dir = PROJECT_ROOT / "data" / "dataset" / args.script
@@ -264,24 +290,42 @@ def main() -> None:
                            jit_compile=False)
     training_model(tf.zeros((1, IMG_HEIGHT, IMG_WIDTH, 1), dtype=tf.float32))
 
-    start = Path(args.initial_weights) if args.initial_weights else latest_path if args.resume else None
-    if start and start.exists():
-        print(f"Loading initial weights from {start} ...")
-        load_weights_tolerant(training_model, start)
+    # resume = continue an interrupted run of this save dir (weights + schedule + best CER);
+    # initial weights = start a new schedule from another run's checkpoint (warm start)
+    state_path = save_dir / "train_state.json"
+    state = json.loads(state_path.read_text()) if args.resume and state_path.exists() and latest_path.exists() else None
+    if state:
+        print(f"Resuming after epoch {state['epoch']} (step {state['step']}, best select_cer {state['best_select_cer']})")
+        training_model.load_weights(str(latest_path))
     elif args.initial_weights:
-        raise SystemExit(f"--initial-weights not found: {start}")
+        start = Path(args.initial_weights)
+        if not start.exists():
+            raise SystemExit(f"--initial-weights not found: {start}")
+        print(f"Warm start from {start} ...")
+        load_weights_tolerant(training_model, start)
+    elif args.resume and latest_path.exists():
+        print(f"Resuming from {latest_path} without train_state.json: schedule starts again")
+        training_model.load_weights(str(latest_path))
+    initial_epoch = state["epoch"] if state else 0
+    best = state.get("best_select_cer") if state else None
+    plan = LrPlan(args.lr, steps, args.epochs, args.time_limit_hours, args.warmup_steps, state)
+    if initial_epoch >= plan.epochs:
+        print("Nothing left to train: the planned epochs are done.")
 
     callbacks = [
         keras.callbacks.SwapEMAWeights(swap_on_epoch=True),  # everything below sees averaged weights
         CerCallback(val_ds, val_samples, vocab),
         keras.callbacks.ModelCheckpoint(str(best_path), monitor="select_cer", mode="min", save_best_only=True,
-                                        save_weights_only=True, verbose=1),
+                                        save_weights_only=True, verbose=1, initial_value_threshold=best),
         keras.callbacks.ModelCheckpoint(str(latest_path), save_weights_only=True),
-        keras.callbacks.CSVLogger(str(save_dir / "training_log.csv"), append=args.resume),
+        keras.callbacks.CSVLogger(str(save_dir / "training_log.csv"), append=bool(state)),
+        plan,
+        StateSaver(state_path, plan, best),
         ArtifactExportCallback(save_dir, export_dir),
-        LrPlan(args.lr, steps, args.epochs, args.time_limit_hours),
     ]
-    training_model.fit(train_ds, epochs=args.epochs, callbacks=callbacks, verbose=2)
+    if initial_epoch < plan.epochs:
+        training_model.fit(train_ds, epochs=max(args.epochs, plan.epochs), initial_epoch=initial_epoch,
+                           callbacks=callbacks, verbose=2)
 
     labels = {"class_names": vocab.labels, "label_to_char": vocab.label_to_char, "index_to_label": vocab.idx_to_label}
     (save_dir / "labels.json").write_text(json.dumps(labels, indent=2, ensure_ascii=False), encoding="utf-8")
