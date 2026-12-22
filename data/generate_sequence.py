@@ -697,6 +697,33 @@ def vary_spelling(script: str, text: str) -> str:
     return _vary_jawa_spelling(text) if script == "jawa" else _vary_sunda_spelling(text)
 
 
+# V2.5: share of corpus lines in which one or two letters are swapped for the letter they are
+# most often misread as (NusaAksara V2.4 errors). The swapped word is no real word, so the model
+# must read the shape instead of guessing from the language. Not ᮏ/ᮐ: ᮐ is a loan letter kept
+# rare on purpose (see the Sunda weights). Set MINIMAL_PAIR_RATIO=0 to switch off.
+MINIMAL_PAIR_RATIO = _env_float("MINIMAL_PAIR_RATIO", 0.1)
+MINIMAL_PAIRS = {
+    "jawa": {"\uA9A2": "\uA9A4", "\uA9A4": "\uA9A2",   # ꦢ ꦤ
+             "\uA9A9": "\uA9A5", "\uA9A5": "\uA9A9",   # ꦩ ꦥ
+             "\uA9B6": "\uA9BC", "\uA9BC": "\uA9B6"},  # wulu ꦶ, pepet ꦼ
+    "sunda": {"\u1BA9": "\u1BA8", "\u1BA8": "\u1BA9",  # ᮩ ᮨ
+              "\u1B95": "\u1B96"},                     # ᮕ -> ᮖ (pa read as fa)
+}
+
+
+def swap_minimal_pair(script: str, text: str) -> str:
+    if random.random() >= MINIMAL_PAIR_RATIO:
+        return text
+    pairs = MINIMAL_PAIRS[script]
+    spots = [i for i, ch in enumerate(text) if ch in pairs]
+    if not spots:
+        return text
+    chars = list(text)
+    for i in random.sample(spots, min(len(spots), random.randint(1, 2))):
+        chars[i] = pairs[chars[i]]
+    return "".join(chars)
+
+
 def crop_wikisource(script: str, text: str) -> str:
     """A piece as long as a real line (NusaAksara: 1-60 characters, median 29 Jawa / 10 Sunda)."""
     if script == "jawa":
@@ -705,7 +732,7 @@ def crop_wikisource(script: str, text: str) -> str:
     words = text.split()
     n = random.choice([1, 2, 3, 5, 7, 9, 11])
     at = random.randint(0, max(0, len(words) - n))
-    return vary_spelling(script, " ".join(words[at: at + n]))
+    return swap_minimal_pair(script, vary_spelling(script, " ".join(words[at: at + n])))
 
 
 def compose_line(script: str, vocab: ScriptVocab, word_texts: list[str], natural: dict | None) -> str:
@@ -717,11 +744,11 @@ def compose_line(script: str, vocab: ScriptVocab, word_texts: list[str], natural
         if script == "jawa":
             continuous = natural.get("unicode_continuous")
             if continuous and random.random() < CONTINUOUS_RATIO:
-                return vary_spelling(script, crop_continuous_jawa(continuous))
-            return vary_spelling(script, natural["unicode"])
+                return swap_minimal_pair(script, vary_spelling(script, crop_continuous_jawa(continuous)))
+            return swap_minimal_pair(script, vary_spelling(script, natural["unicode"]))
         raw = natural.get("unicode_raw") or natural["unicode"]
         kept = "".join(ch for ch in raw if ch in vocab.char_to_label or ch.isspace())
-        return vary_spelling(script, " ".join(kept.split()))
+        return swap_minimal_pair(script, vary_spelling(script, " ".join(kept.split())))
     if script == "jawa":
         return ("" if random.random() < CONTINUOUS_RATIO else " ").join(word_texts)
     punctuation = [p for p in SYNTH_PUNCTUATION if p in vocab.char_to_label]
