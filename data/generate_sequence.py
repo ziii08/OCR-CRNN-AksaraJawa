@@ -113,18 +113,38 @@ def load_natural_corpus(split: str) -> list[dict]:
                 records.append(json.loads(line))
     return records
 
+def _skeleton_grams(texts, n: int = 10) -> set[str]:
+    grams = set()
+    for t in texts:
+        s = "".join(c for c in t if 0xA984 <= ord(c) <= 0xA9B2 or 0x1B83 <= ord(c) <= 0x1BA0)
+        grams.update(s[i:i + n] for i in range(len(s) - n + 1))
+    return grams
+
+
 def load_wikisource(split: str) -> list[dict]:
-    """Real running text from Wikisource (see corpus_v2/wikisource_attribution.json); 8% for val."""
+    """Real running text from Wikisource (see corpus_v2/wikisource_attribution.json).
+
+    Val = every chunk of ~8% of the source works (split by work, not by chunk: neighbouring
+    chunks of one book on both sides made val text predictable). Training text also leaves out
+    chunks sharing a 10-letter consonant run with the scanned val lines, which are the same
+    books (901 such chunks were in V2.4 training, Codex review B6)."""
     path = CORPUS_DIR / "wikisource.jsonl.gz"
     if not path.exists():
         return []
+    held_out = set()
+    val_scans = REAL_LINES_DIR / "val.jsonl"
+    if split == "train" and val_scans.exists():
+        held_out = _skeleton_grams(json.loads(l)["text"] for l in val_scans.open(encoding="utf-8") if l.strip())
     records = []
     with gzip.open(path, "rt", encoding="utf-8") as handle:
         for line in handle:
             row = json.loads(line)
-            in_val = zlib.crc32(row["text"].encode()) % 100 < 8
-            if in_val == (split == "val"):
-                records.append({"wikisource": True, "unicode": row["text"], "labels": [], "source": "wikisource"})
+            in_val = zlib.crc32(row.get("source", row["text"]).encode()) % 100 < 8
+            if in_val != (split == "val"):
+                continue
+            if held_out and _skeleton_grams([row["text"]]) & held_out:
+                continue
+            records.append({"wikisource": True, "unicode": row["text"], "labels": [], "source": "wikisource"})
     return records
 
 
