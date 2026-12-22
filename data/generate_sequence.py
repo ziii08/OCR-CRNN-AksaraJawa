@@ -180,6 +180,15 @@ def font_split(font_paths: list[Path], split: str) -> list[Path]:
     return unique_val
 
 
+@lru_cache(maxsize=65536)
+def fits_canvas(path_str: str, text: str) -> bool:
+    """Does `text` fit the fixed 512x64 canvas of the plain render path at its smallest size
+    (14 px, 90% of the width)?"""
+    font = ImageFont.truetype(path_str, 14)
+    left, top, right, bottom = font.getbbox(text)
+    return right - left <= CANVAS_W * 0.9 and bottom - top <= CANVAS_H - 2
+
+
 def has_visible_text(image: np.ndarray) -> bool:
     background = float(np.median(image))
     visible_pixels = np.count_nonzero(
@@ -1189,9 +1198,11 @@ def generate_samples(
             if chosen_labels and len(chosen_labels) <= MAX_LABEL_LEN:
                 break
 
-        # 2a. Line on a printed page, cut out and cleaned like inference (V2.4)
-        if split != "train" or random.random() < REALISTIC_RATIO:
-            font_path = random.choice(line_fonts)
+        # 2a. Line on a printed page, cut out and cleaned like inference (V2.4). Also every line
+        # too long for the fixed canvas of path 2 at its smallest font size: there the end of the
+        # line was cut off while the label stayed whole (Codex review B3: 88/400 Jawa lines lost ink)
+        font_path = random.choice(line_fonts)
+        if split != "train" or random.random() < REALISTIC_RATIO or not fits_canvas(str(font_path), text_to_render):
             around = [text_to_render]
             if wikisource_records:
                 around = [crop_wikisource(script, random.choice(wikisource_records)["unicode"]) for _ in range(2)]
@@ -1212,8 +1223,7 @@ def generate_samples(
         pil_img = Image.new("L", (canvas_w, canvas_h), color=bg_intensity)
         draw = ImageDraw.Draw(pil_img)
 
-        # Select random font and size (expanded range: 16-40)
-        font_path = random.choice(line_fonts)
+        # Select random size (expanded range: 16-40); font chosen above
         if sample_profile == "hard_negative" and len(chosen_labels) <= 12:
             font_size = random.randint(28, 42)
         else:
@@ -1292,6 +1302,8 @@ def generate_samples(
 
             x = max(10, (canvas_w - text_w) // 2 + shift_x)
             y = (canvas_h - text_h) // 2 - bbox[1] + shift_y
+            # keep marks above / pasangan below inside the canvas
+            y = min(max(y, 1 - bbox[1]), canvas_h - 1 - bbox[3]) if text_h <= canvas_h - 2 else y
 
             draw.text((x, y), text_to_render, fill=text_intensity, font=font)
 
