@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import json
 import multiprocessing
 import os
@@ -127,12 +128,36 @@ def load_wikisource(split: str) -> list[dict]:
     return records
 
 
+@lru_cache(maxsize=None)
+def _font_hash(path_str: str) -> str:
+    return hashlib.sha1(Path(path_str).read_bytes()).hexdigest()
+
+
 def font_split(font_paths: list[Path], split: str) -> list[Path]:
+    """Hold out the last 20% of font files (by name) as unseen, as in V2.1-V2.4, so a model
+    warm-started from those runs still has never seen the held-out fonts. Byte-identical copies
+    count once: nyk_Ngayogyan_New_Italic.ttf (held out) is the same file as the trained
+    "nyk Ngayogyan New Italic.ttf", so it is dropped from the unseen set (it inflated unseen
+    exact match 39.8 -> 48.0%, Codex review B6), and a duplicate is not trained twice as often."""
     paths = sorted(font_paths, key=lambda path: path.name.lower())
     holdout_count = max(1, round(len(paths) * 0.2))
-    if split == "val":
-        return paths[-holdout_count:]
-    return paths[:-holdout_count] or paths
+    train, val = paths[:-holdout_count] or paths, paths[-holdout_count:]
+    seen: set[str] = set()
+    unique_train = []
+    for path in train:
+        h = _font_hash(str(path))
+        if h not in seen:
+            seen.add(h)
+            unique_train.append(path)
+    if split != "val":
+        return unique_train
+    unique_val = []
+    for path in val:
+        h = _font_hash(str(path))
+        if h not in seen:
+            seen.add(h)
+            unique_val.append(path)
+    return unique_val
 
 
 def has_visible_text(image: np.ndarray) -> bool:
